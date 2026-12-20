@@ -520,7 +520,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capabilityConfig: {
       version: 1,
       video: {
-        references: { ...VIDEO_REFERENCES_BASE, maxImages: 9 },
+        references: { ...VIDEO_REFERENCES_BASE, maxImages: 9, maxVideos: 3, maxVideoDurationSeconds: 15, maxVideoTotalDurationSeconds: 15, maxAudios: 3, maxAudioDurationSeconds: 15, maxAudioTotalDurationSeconds: 15 },
         duration: { selection: 'enum', values: [4, 5, 6, 10, 15], default: 5 },
         ratios: ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
         defaultRatio: '16:9',
