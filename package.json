@@ -1,0 +1,188 @@
+{
+  "name": "beeftv-plugin-winetoken",
+  "version": "1.0.1",
+  "description": "WineToken 算力与全模态渠道插件：预置站内 46 个对话、生图、生视频与音频模型，填入 API Key 或从 DeepSeek Harness 导入即可开箱使用。",
+  "type": "module",
+  "main": "./client/index.js",
+  "files": [
+    "README.md",
+    "package.json",
+    "client/",
+    "providers/"
+  ],
+  "license": "Apache-2.0",
+  "keywords": [
+    "beeftv-plugin",
+    "winetoken",
+    "openai",
+    "image",
+    "video",
+    "audio",
+    "seedance",
+    "minimax-h3",
+    "kling",
+    "nano-banana"
+  ],
+  "beeftv": {
+    "name": "WineToken 算力与全模态渠道",
+    "client": "./client/index.js",
+    "permissions": [
+      "generation.run",
+      "media.read",
+      "ui.slot",
+      "settings.write"
+    ],
+    "configuration": {
+      "fields": [
+        {
+          "name": "apiKey",
+          "type": "secret",
+          "label": "WineToken API Key",
+          "required": true,
+          "description": "填写 WineToken (https://www.winetoken.asia) 提供的 sk-... 密钥；如本机已配置 DeepSeek Harness 可由一键脚本自动读取写入。"
+        },
+        {
+          "name": "baseUrl",
+          "type": "string",
+          "label": "网关地址",
+          "required": false,
+          "default": "https://www.winetoken.asia",
+          "description": "主站默认 https://www.winetoken.asia，大陆加速入口可选 http://8.136.29.218。"
+        }
+      ]
+    },
+    "contributes": {
+      "providers": [
+        {
+          "id": "winetoken-image",
+          "label": "WineToken 图像生成与参考编辑 (SenseNova / Nano Banana / GPT-Image / Grok)",
+          "capabilities": [
+            "image"
+          ],
+          "scopes": [
+            "admin.system-channel",
+            "user.custom-channel",
+            "canvas",
+            "creation",
+            "agent"
+          ],
+          "baseUrl": "https://www.winetoken.asia",
+          "requiresPublicMediaUrls": false,
+          "mediaTransport": {
+            "image": "inline"
+          },
+          "auth": {
+            "type": "bearer",
+            "field": "apiKey"
+          },
+          "module": "./providers/winetoken-image.mjs",
+          "parameters": [
+            {
+              "name": "model",
+              "type": "string",
+              "required": true,
+              "mapping": "model",
+              "description": "图像模型 ID（sensenova-u1.6-lite、nano-banana-2.1、nano-banana-3、gpt-image-2.6-flare、gpt-image-2.6-sunburst、grok-imagine-image-2.0）。"
+            },
+            {
+              "name": "prompt",
+              "type": "string",
+              "required": true,
+              "mapping": "prompt",
+              "description": "图像提示词。"
+            },
+            {
+              "name": "aspectRatio",
+              "type": "string",
+              "required": false,
+              "mapping": "size / aspect_ratio",
+              "description": "画幅比例（如 1:1、16:9、9:16、3:4、4:3）或像素尺寸（如 1024x1024）。"
+            },
+            {
+              "name": "quality",
+              "type": "string",
+              "required": false,
+              "mapping": "quality",
+              "description": "Nano Banana 清晰度档位（1k/auto、2k->medium、4k->high）。"
+            },
+            {
+              "name": "images",
+              "type": "media[]",
+              "required": false,
+              "mapping": "images / multipart image",
+              "description": "参考图列表，按模型族自动路由至 /v1/images/generations 或 /v1/images/edits。"
+            }
+          ]
+        },
+        {
+          "id": "winetoken-video",
+          "label": "WineToken 异步视频生成 (MiniMax-H3 / Kling-V3 / Seedance / HappyWan / Grok / Omni)",
+          "capabilities": [
+            "video"
+          ],
+          "scopes": [
+            "admin.system-channel",
+            "user.custom-channel",
+            "canvas",
+            "creation",
+            "agent"
+          ],
+          "baseUrl": "https://www.winetoken.asia",
+          "requiresPublicMediaUrls": false,
+          "mediaTransport": {
+            "image": "inline"
+          },
+          "auth": {
+            "type": "bearer",
+            "field": "apiKey"
+          },
+          "module": "./providers/winetoken-video.mjs",
+          "parameters": [
+            {
+              "name": "model",
+              "type": "string",
+              "required": true,
+              "mapping": "model",
+              "description": "视频模型 ID（MiniMax-H3、Kling-V3、seedance-2.5、happywan、grok-imagine-video-1.5、omni-1.2-flash）。"
+            },
+            {
+              "name": "prompt",
+              "type": "string",
+              "required": true,
+              "mapping": "prompt",
+              "description": "视频生成提示词。"
+            },
+            {
+              "name": "duration",
+              "type": "integer",
+              "required": false,
+              "mapping": "duration / seconds",
+              "description": "视频时长（秒）。"
+            },
+            {
+              "name": "resolution",
+              "type": "string",
+              "required": false,
+              "mapping": "resolution",
+              "description": "目标清晰度（480P / 720P / 768P / 1080P / 2K）。"
+            },
+            {
+              "name": "aspectRatio",
+              "type": "string",
+              "required": false,
+              "mapping": "aspect_ratio / size / metadata.ratio",
+              "description": "画幅比例（16:9、9:16、1:1、4:3、3:4、21:9、adaptive）。"
+            },
+            {
+              "name": "images",
+              "type": "media[]",
+              "required": false,
+              "mapping": "first_frame / last_frame / reference_images",
+              "description": "首帧、尾帧或主体参考图列表，按 media.role 精确映射。"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
