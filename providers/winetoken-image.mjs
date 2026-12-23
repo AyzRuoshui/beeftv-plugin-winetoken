@@ -9,12 +9,15 @@
  */
 
 import {
+  extractUsage,
   mediaValue,
+  mimeToExtension,
   normalizeV1Base,
   parseDataUrl,
   readErrorMessage,
   resolvePixelSize,
-  snapAspectRatio
+  snapAspectRatio,
+  withTimeoutSignal
 } from './shared.mjs';
 
 const IMAGE_MODEL_CATALOG = [
@@ -34,7 +37,8 @@ function extractImageResults(data) {
     if (typeof item.url === 'string' && item.url.trim()) {
       results.push({ url: item.url.trim() });
     } else if (typeof item.b64_json === 'string' && item.b64_json.trim()) {
-      results.push({ dataUrl: `data:image/png;base64,${item.b64_json.trim()}` });
+      const mime = String(item.mime_type || data?.mime_type || 'image/png').split(';')[0].trim() || 'image/png';
+      results.push({ dataUrl: `data:${mime};base64,${item.b64_json.trim()}` });
     }
   }
   return results;
@@ -43,7 +47,12 @@ function extractImageResults(data) {
 /** 根据模型名、画布统一请求与配置构造实际 HTTP 请求，便于单测离线核对。 */
 export function buildImageRequest(request, config = {}) {
   const apiKey = String(config.apiKey || '').trim();
-  const v1Base = normalizeV1Base(config.baseUrl);
+  let v1Base;
+  try {
+    v1Base = normalizeV1Base(config.baseUrl);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
   const model = String(request?.model || 'sensenova-u1.6-lite').trim();
   const prompt = String(request?.prompt || '').trim();
   const finalSize = resolvePixelSize(request?.aspectRatio || request?.size || '1:1');
@@ -123,7 +132,8 @@ export function buildImageRequest(request, config = {}) {
     refValues.forEach((val, i) => {
       const parsed = parseDataUrl(val);
       if (parsed) {
-        form.append('image', new Blob([parsed.bytes], { type: parsed.mimeType }), `reference-${i}.png`);
+        const ext = mimeToExtension(parsed.mimeType);
+        form.append('image', new Blob([parsed.bytes], { type: parsed.mimeType }), `reference-${i}.${ext}`);
       } else {
         form.append('image_url', val);
       }
@@ -168,12 +178,14 @@ export async function submit(request, ctx = {}) {
   }
 
   const fetchImpl = ctx.fetchFn || fetch;
+  const timeoutMs = Number(ctx.timeoutMs) > 0 ? Number(ctx.timeoutMs) : 60000;
+  const { signal, cleanup } = withTimeoutSignal(ctx.signal, timeoutMs);
   try {
     const res = await fetchImpl(built.url, {
       method: 'POST',
       headers: built.headers,
       body: built.body,
-      signal: ctx.signal
+      signal
     });
     if (!res.ok) {
       return { status: 'failed', message: await readErrorMessage(res, 'WineToken 生图失败') };
@@ -183,15 +195,18 @@ export async function submit(request, ctx = {}) {
     if (images.length === 0) {
       return { status: 'failed', message: 'WineToken 生图响应未包含图片链接或数据' };
     }
+    const usage = extractUsage(data);
     return {
       status: 'succeeded',
       result: {
         images,
-        ...(data.usage ? { usage: data.usage } : {})
+        ...(usage ? { usage } : {})
       }
     };
   } catch (err) {
     return { status: 'failed', message: err instanceof Error ? err.message : String(err) };
+  } finally {
+    cleanup();
   }
 }
 

@@ -1,17 +1,21 @@
 // -*- coding: utf-8 -*-
 /**
  * WineToken 异步视频 JS Provider (winetoken-video)
- * 对齐站内 6 款视频模型端点与字段规范：
- *   - MiniMax-H3 / Kling-V3 / omni-1.2-flash -> POST /v1/videos, GET /v1/videos/{id}, GET /v1/videos/{id}/content
- *   - seedance-2.5 / happywan / grok-imagine-video-1.5 -> POST /v1/videos/generations, GET /v1/videos/generations/{id}
+ * 对齐站内 6 款视频模型端点与字段规范（统一走 /v1/videos 协议）：
+ *   - 全部 6 款视频模型 -> POST /v1/videos, GET /v1/videos/{id}, GET /v1/videos/{id}/content
+ *   - MiniMax-H3：参考图/视频/音频组装为 metadata.content，与首尾帧严格互斥
+ *   - seedance-2.5 / happywan：参考素材顶层直传 reference_images / reference_videos / reference_audios
+ *   - Kling-V3：支持首尾帧，不支持参考图
  */
 
 import {
   bufferToDataUrl,
+  extractUsage,
   mediaValue,
   normalizeV1Base,
   readErrorMessage,
-  snapAspectRatio
+  snapAspectRatio,
+  withTimeoutSignal
 } from './shared.mjs';
 
 const VIDEO_MODEL_CATALOG = [
@@ -23,24 +27,14 @@ const VIDEO_MODEL_CATALOG = [
   { id: 'omni-1.2-flash', displayName: 'Omni 1.2 Flash', capability: 'video' }
 ];
 
-/** 按模型族区分 `/v1/videos` 与 `/v1/videos/generations` 协议。 */
-export function resolveVideoProtocol(baseUrl, model = '') {
+/** 统一解析视频接口端点（v1.0.2 起全部视频模型统一走 `/v1/videos`）。 */
+export function resolveVideoProtocol(baseUrl, _model = '') {
   const v1 = normalizeV1Base(baseUrl);
-  const chosen = String(model || '').trim();
-  const useVideosRoot = true;
-  if (useVideosRoot) {
-    return {
-      mode: 'minimax-videos',
-      submitUrl: `${v1}/videos`,
-      pollUrl: (taskId) => `${v1}/videos/${encodeURIComponent(taskId)}`,
-      contentUrl: (taskId) => `${v1}/videos/${encodeURIComponent(taskId)}/content`
-    };
-  }
   return {
-    mode: 'standard-generations',
-    submitUrl: `${v1}/videos/generations`,
-    pollUrl: (taskId) => `${v1}/videos/generations/${encodeURIComponent(taskId)}`,
-    contentUrl: (taskId) => `${v1}/videos/generations/${encodeURIComponent(taskId)}`
+    mode: 'minimax-videos',
+    submitUrl: `${v1}/videos`,
+    pollUrl: (taskId) => `${v1}/videos/${encodeURIComponent(taskId)}`,
+    contentUrl: (taskId) => `${v1}/videos/${encodeURIComponent(taskId)}/content`
   };
 }
 
@@ -69,22 +63,31 @@ function splitImageRoles(images = []) {
   let firstFrame = '';
   let lastFrame = '';
   const refs = [];
+  const untyped = [];
   for (const item of Array.isArray(images) ? images : []) {
     const val = mediaValue(item);
     if (!val) continue;
     const role = typeof item === 'object' && item ? String(item.role || '').trim().toLowerCase() : '';
     if (role === 'last_frame') {
       if (!lastFrame) lastFrame = val;
-    } else if (role === 'first_frame' || role === '') {
-      if (!firstFrame && role === 'first_frame') firstFrame = val;
+    } else if (role === 'first_frame') {
+      if (!firstFrame) firstFrame = val;
       else refs.push(val);
-    } else {
+    } else if (role === 'reference' || role === 'reference_image') {
       refs.push(val);
+    } else {
+      untyped.push(val);
     }
   }
-  if (!firstFrame && lastFrame && refs.length > 0) {
-    firstFrame = refs.shift();
+  // 显式传了尾帧但未标首帧时，仅从未标注角色的图中取第一张作为首帧，不篡改显式 reference 图。
+  if (!firstFrame && lastFrame && untyped.length > 0) {
+    firstFrame = untyped.shift();
   }
+  // 仅传入 1 张未标注角色的图且无首尾帧时，默认视作首帧，兼容图生视频常见调用。
+  if (!firstFrame && !lastFrame && refs.length === 0 && untyped.length === 1) {
+    firstFrame = untyped.shift();
+  }
+  refs.push(...untyped);
   return { firstFrame, lastFrame, refs };
 }
 
@@ -97,12 +100,19 @@ export function buildVideoSubmitRequest(request, config = {}) {
   const duration = Number.isFinite(rawDuration) && rawDuration > 0 ? Math.round(rawDuration) : 5;
   const rawResolution = String(request?.resolution || '').trim();
   const ratio = snapAspectRatio(request?.aspectRatio || '16:9', '16:9');
-  const endpoints = resolveVideoProtocol(config.baseUrl, model);
+  let endpoints;
+  try {
+    endpoints = resolveVideoProtocol(config.baseUrl, model);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
 
   const isKling = /kling/i.test(model);
   const isGrok = /grok-imagine-video/i.test(model);
   const isOmni = /^omni-1\.2-flash$/i.test(model);
   const isH3 = /minimax-h3/i.test(model);
+  const isSeedance = /^seedance-2\.5$/i.test(model);
+  const isHappywan = /^happywan$/i.test(model);
 
   let resolution = rawResolution || '720P';
   if (isKling) {
@@ -140,23 +150,35 @@ export function buildVideoSubmitRequest(request, config = {}) {
   }
 
   const { firstFrame, lastFrame, refs } = splitImageRoles(request?.images);
+  const refVideos = (Array.isArray(request?.videos) ? request.videos : []).map(mediaValue).filter(Boolean);
+  const refAudios = (Array.isArray(request?.audios) ? request.audios : []).map(mediaValue).filter(Boolean);
+
   if (isH3 && (duration < 4 || duration > 15)) {
     return { error: 'MiniMax-H3 时长须为 4-15 秒' };
   }
-  if (isH3 && firstFrame && refs.length > 0) {
-    return { error: 'MiniMax-H3 首尾帧与多图参考互斥，请只保留一种模式' };
+  const hasH3Refs = refs.length > 0 || refVideos.length > 0 || refAudios.length > 0;
+  if (isH3 && (firstFrame || lastFrame) && hasH3Refs) {
+    return { error: 'MiniMax-H3 首尾帧与参考模式互斥，请只保留一种模式' };
   }
   if (isKling && refs.length > 0) {
     return { error: 'Kling-V3 不支持参考图，请改用首帧' };
   }
+  if (isSeedance || isHappywan) {
+    const lim = isSeedance ? { img: 30, vid: 10, aud: 10 } : { img: 50, vid: 10, aud: 10 };
+    if (refs.length > lim.img) return { error: `${model} 参考图最多 ${lim.img} 张` };
+    if (refVideos.length > lim.vid) return { error: `${model} 参考视频最多 ${lim.vid} 个` };
+    if (refAudios.length > lim.aud) return { error: `${model} 参考音频最多 ${lim.aud} 个` };
+  }
+  if (isOmni && refs.length > 3) {
+    return { error: 'omni-1.2-flash 参考图最多 3 张' };
+  }
+
   if (firstFrame) {
     payload.image = firstFrame;
     payload.image_url = firstFrame;
     payload.first_frame_image = firstFrame;
     if (isKling) payload.input_reference = firstFrame;
-    if (endpoints.mode === 'minimax-videos') {
-      payload.metadata = { ...(payload.metadata || {}), first_frame_image: firstFrame };
-    }
+    payload.metadata = { ...(payload.metadata || {}), first_frame_image: firstFrame };
   }
   if (lastFrame) {
     if (isH3 && !firstFrame) {
@@ -168,26 +190,32 @@ export function buildVideoSubmitRequest(request, config = {}) {
       payload.last_frame = lastFrame;
     }
   }
-  if (refs.length > 0) {
-    if (isKling) {
-      payload.reference_images = refs;
-    } else if (isOmni) {
-      payload.metadata = { ...(payload.metadata || {}), reference_images: refs.slice(0, 3) };
-    } else if (isH3) {
-      const contentItems = [];
-      if (prompt) contentItems.push({ type: 'text', text: prompt });
-      for (const u of refs.slice(0, 9)) {
-        contentItems.push({ type: 'image_url', role: 'reference_image', image_url: { url: u } });
-      }
-      for (const v of (Array.isArray(request?.videos) ? request.videos : []).slice(0, 3)) {
-        const val = mediaValue(v);
-        if (val) contentItems.push({ type: 'video_url', role: 'reference_video', video_url: { url: val } });
-      }
-      for (const a of (Array.isArray(request?.audios) ? request.audios : []).slice(0, 3)) {
-        const val = mediaValue(a);
-        if (val) contentItems.push({ type: 'audio_url', role: 'reference_audio', audio_url: { url: val } });
-      }
-      payload.metadata = { ...(payload.metadata || {}), content: contentItems };
+
+  if (isH3 && hasH3Refs) {
+    if (refs.length > 9) return { error: 'MiniMax-H3 参考图最多 9 张' };
+    if (refVideos.length > 3) return { error: 'MiniMax-H3 参考视频最多 3 个' };
+    if (refAudios.length > 3) return { error: 'MiniMax-H3 参考音频最多 3 个' };
+    const contentItems = [];
+    if (prompt) contentItems.push({ type: 'text', text: prompt });
+    for (const u of refs) {
+      contentItems.push({ type: 'image_url', role: 'reference_image', image_url: { url: u } });
+    }
+    for (const v of refVideos) {
+      contentItems.push({ type: 'video_url', role: 'reference_video', video_url: { url: v } });
+    }
+    for (const a of refAudios) {
+      contentItems.push({ type: 'audio_url', role: 'reference_audio', audio_url: { url: a } });
+    }
+    payload.metadata = { ...(payload.metadata || {}), content: contentItems };
+  } else if (isSeedance || isHappywan) {
+    if (refs.length > 0) payload.reference_images = refs;
+    if (refVideos.length > 0) payload.reference_videos = refVideos;
+    if (refAudios.length > 0) payload.reference_audios = refAudios;
+  } else if (refs.length > 0) {
+    if (isOmni) {
+      payload.metadata = { ...(payload.metadata || {}), reference_images: refs };
+    } else if (isGrok) {
+      return { error: 'grok-imagine-video-1.5 仅支持单张首帧图，不支持多图参考' };
     } else {
       payload.images = refs;
     }
@@ -233,8 +261,10 @@ function normalizePollStatus(rawData) {
   const raw = String(
     rawData?.status ||
       rawData?.state ||
+      rawData?.task_status ||
       rawData?.data?.status ||
       rawData?.data?.state ||
+      rawData?.data?.task_status ||
       ''
   )
     .trim()
@@ -245,7 +275,7 @@ function normalizePollStatus(rawData) {
   if (['failed', 'fail', 'failure', 'error', 'expired'].includes(raw)) {
     return 'failed';
   }
-  if (['cancelled', 'canceled', 'aborted'].includes(raw)) {
+  if (['cancelled', 'canceled', 'cancel', 'aborted'].includes(raw)) {
     return 'cancelled';
   }
   return 'processing';
@@ -263,12 +293,14 @@ export async function submit(request, ctx = {}) {
   }
 
   const fetchImpl = ctx.fetchFn || fetch;
+  const timeoutMs = Number(ctx.timeoutMs) > 0 ? Number(ctx.timeoutMs) : 60000;
+  const { signal, cleanup } = withTimeoutSignal(ctx.signal, timeoutMs);
   try {
     const res = await fetchImpl(built.url, {
       method: 'POST',
       headers: built.headers,
       body: built.body,
-      signal: ctx.signal
+      signal
     });
     if (!res.ok) {
       return { status: 'failed', message: await readErrorMessage(res, 'WineToken 提交视频任务失败') };
@@ -276,9 +308,13 @@ export async function submit(request, ctx = {}) {
     const data = await res.json();
     const directUrl = extractDirectVideoUrl(data);
     if (directUrl) {
+      const usage = extractUsage(data);
       return {
         status: 'succeeded',
-        result: { videos: [{ url: directUrl }] }
+        result: {
+          videos: [{ url: directUrl }],
+          ...(usage ? { usage } : {})
+        }
       };
     }
     const taskId = String(
@@ -290,52 +326,92 @@ export async function submit(request, ctx = {}) {
     return { taskId, status: 'processing' };
   } catch (err) {
     return { status: 'failed', message: err instanceof Error ? err.message : String(err) };
+  } finally {
+    cleanup();
   }
 }
 
 /** BeefTV JS Provider: 轮询查询视频任务进度并取回成片。 */
 export async function query(taskId, request, ctx = {}) {
   const apiKey = String(ctx?.config?.apiKey || '').trim();
+  if (!apiKey) {
+    return { taskId, status: 'failed', message: 'WineToken API Key 未填写，无法查询视频任务进度' };
+  }
   const model = String(request?.model || 'MiniMax-H3').trim();
-  const endpoints = resolveVideoProtocol(ctx?.config?.baseUrl, model);
+  let endpoints;
+  try {
+    endpoints = resolveVideoProtocol(ctx?.config?.baseUrl, model);
+  } catch (err) {
+    return { taskId, status: 'failed', message: err instanceof Error ? err.message : String(err) };
+  }
   const fetchImpl = ctx.fetchFn || fetch;
+  const timeoutMs = Number(ctx.timeoutMs) > 0 ? Number(ctx.timeoutMs) : 60000;
+  const { signal, cleanup } = withTimeoutSignal(ctx.signal, timeoutMs);
 
-  const res = await fetchImpl(endpoints.pollUrl(taskId), {
-    headers: { Authorization: `Bearer ${apiKey}` },
-    signal: ctx.signal
-  });
-  if (!res.ok) {
-    throw new Error(await readErrorMessage(res, '查询视频进度失败'));
-  }
-
-  const data = await res.json();
-  const status = normalizePollStatus(data);
-  if (status === 'failed' || status === 'cancelled') {
-    const reason = data?.fail_reason || data?.error?.message || data?.message || '视频渲染失败';
-    return { taskId, status, message: String(reason) };
-  }
-
-  if (status === 'succeeded') {
-    const directUrl = extractDirectVideoUrl(data);
-    if (directUrl) {
-      return { taskId, status: 'succeeded', result: { videos: [{ url: directUrl }] } };
-    }
-    // 部分节点完成态需访问 /v1/videos/{id}/content 带鉴权取流
-    const contentRes = await fetchImpl(endpoints.contentUrl(taskId), {
+  try {
+    const res = await fetchImpl(endpoints.pollUrl(taskId), {
       headers: { Authorization: `Bearer ${apiKey}` },
-      signal: ctx.signal
+      signal
     });
-    if (contentRes.ok) {
-      const mime = contentRes.headers.get('content-type') || 'video/mp4';
-      const dataUrl = bufferToDataUrl(await contentRes.arrayBuffer(), mime.split(';')[0] || 'video/mp4');
-      if (dataUrl) {
-        return { taskId, status: 'succeeded', result: { videos: [{ dataUrl }] } };
-      }
+    if (!res.ok) {
+      return { taskId, status: 'failed', message: await readErrorMessage(res, '查询视频进度失败') };
     }
-    return { taskId, status: 'failed', message: '视频任务已成功但未取回成片内容' };
-  }
 
-  return { taskId, status: 'processing' };
+    const data = await res.json();
+    const status = normalizePollStatus(data);
+    if (status === 'failed' || status === 'cancelled') {
+      const reason =
+        data?.fail_reason ||
+        data?.error?.message ||
+        data?.message ||
+        data?.data?.fail_reason ||
+        data?.data?.error?.message ||
+        '视频渲染失败';
+      return { taskId, status, message: String(reason) };
+    }
+
+    if (status === 'succeeded') {
+      const usage = extractUsage(data);
+      const directUrl = extractDirectVideoUrl(data);
+      if (directUrl) {
+        return {
+          taskId,
+          status: 'succeeded',
+          result: {
+            videos: [{ url: directUrl }],
+            ...(usage ? { usage } : {})
+          }
+        };
+      }
+      // 部分节点完成态需访问 /v1/videos/{id}/content 带鉴权取流
+      const contentRes = await fetchImpl(endpoints.contentUrl(taskId), {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal
+      });
+      if (contentRes.ok) {
+        const mime = contentRes.headers.get('content-type') || 'video/mp4';
+        const dataUrl = bufferToDataUrl(await contentRes.arrayBuffer(), mime.split(';')[0] || 'video/mp4');
+        if (dataUrl) {
+          return {
+            taskId,
+            status: 'succeeded',
+            result: {
+              videos: [{ dataUrl }],
+              ...(usage ? { usage } : {})
+            }
+          };
+        }
+        return { taskId, status: 'failed', message: '视频成片内容为空' };
+      }
+      return { taskId, status: 'failed', message: await readErrorMessage(contentRes, '视频任务已成功但取回成片失败') };
+    }
+
+    return { taskId, status: 'processing' };
+  } catch (err) {
+    return { taskId, status: 'failed', message: err instanceof Error ? err.message : String(err) };
+  } finally {
+    cleanup();
+  }
 }
 
 /** BeefTV JS Provider: 返回 WineToken 预置视频模型清单。 */

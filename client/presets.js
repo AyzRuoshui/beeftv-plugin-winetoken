@@ -546,6 +546,7 @@ export const WINETOKEN_PRESET_MODELS = [
   },
 
   // ── 异步视频生成模型 (6) ──
+  // 说明：BeefTV 宿主 PublicPrices() 仅对 video 模型放行第三方渠道的 videoPricing（currency=CNY、rates key 全小写）。
   {
     model: 'MiniMax-H3',
     displayName: 'MiniMax H3 (Hailuo)',
@@ -553,6 +554,15 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'video',
     protocol: 'winetoken-video',
     priceHint: '¥0.12/秒起',
+    videoPricing: {
+      currency: 'CNY',
+      mode: 'seconds',
+      rates: {
+        '768p': { output: 0.12, reference_video: 0 },
+        '2k': { output: 0.2, reference_video: 0 }
+      },
+      display_lines: ['768P：¥0.12/秒', '2K：¥0.20/秒']
+    },
     capabilityConfig: {
       version: 1,
       video: {
@@ -577,10 +587,19 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'video',
     protocol: 'winetoken-video',
     priceHint: '¥0.12/秒起',
+    videoPricing: {
+      currency: 'CNY',
+      mode: 'seconds',
+      rates: {
+        '768p': { output: 0.12, reference_video: 0 },
+        '2k': { output: 0.2, reference_video: 0 }
+      },
+      display_lines: ['768P：¥0.12/秒', '2K：¥0.20/秒']
+    },
     capabilityConfig: {
       version: 1,
       video: {
-        references: { ...VIDEO_REFERENCES_BASE, maxImages: 4 },
+        references: { ...VIDEO_REFERENCES_BASE, maxImages: 2 },
         duration: { selection: 'enum', values: [5, 10], default: 5 },
         ratios: ['16:9', '9:16', '1:1'],
         defaultRatio: '16:9',
@@ -589,7 +608,7 @@ export const WINETOKEN_PRESET_MODELS = [
         generateAudio: { supported: false, default: false },
         watermark: { supported: false, default: false },
         returnLastFrame: { supported: false, default: false },
-        operations: ['text_to_video', 'image_to_video', 'reference_to_video'],
+        operations: ['text_to_video', 'image_to_video'],
         defaultOperation: 'text_to_video'
       }
     }
@@ -601,10 +620,20 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'video',
     protocol: 'winetoken-video',
     priceHint: '¥0.45/秒',
+    videoPricing: {
+      currency: 'CNY',
+      mode: 'seconds',
+      rates: {
+        '480p': { output: 0.45, reference_video: 0 },
+        '720p': { output: 0.45, reference_video: 0 },
+        '1080p': { output: 0.45, reference_video: 0 }
+      },
+      display_lines: ['480P / 720P / 1080P：¥0.45/秒']
+    },
     capabilityConfig: {
       version: 1,
       video: {
-        references: { ...VIDEO_REFERENCES_BASE, maxImages: 9 },
+        references: { ...VIDEO_REFERENCES_BASE, maxImages: 30, maxVideos: 10, maxAudios: 10 },
         duration: { selection: 'enum', values: [4, 5, 6, 8, 10, 12, 15], default: 5 },
         ratios: ['16:9', '9:16', '4:3', '3:4', '1:1', '21:9', 'adaptive'],
         defaultRatio: '16:9',
@@ -625,10 +654,20 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'video',
     protocol: 'winetoken-video',
     priceHint: '¥0.25/秒起',
+    videoPricing: {
+      currency: 'CNY',
+      mode: 'seconds',
+      rates: {
+        '480p': { output: 0.25, reference_video: 0 },
+        '720p': { output: 0.4, reference_video: 0 },
+        '1080p': { output: 0.7, reference_video: 0 }
+      },
+      display_lines: ['480P：¥0.25/秒', '720P：¥0.40/秒', '1080P：¥0.70/秒']
+    },
     capabilityConfig: {
       version: 1,
       video: {
-        references: { ...VIDEO_REFERENCES_BASE, maxImages: 4 },
+        references: { ...VIDEO_REFERENCES_BASE, maxImages: 50, maxVideos: 10, maxAudios: 10 },
         duration: { selection: 'enum', values: [5, 10, 15, 20, 30], default: 5 },
         ratios: ['16:9', '9:16', '1:1', 'adaptive'],
         defaultRatio: '16:9',
@@ -637,7 +676,7 @@ export const WINETOKEN_PRESET_MODELS = [
         generateAudio: { supported: false, default: false },
         watermark: { supported: false, default: false },
         returnLastFrame: { supported: false, default: false },
-        operations: ['text_to_video', 'image_to_video'],
+        operations: ['text_to_video', 'image_to_video', 'reference_to_video'],
         defaultOperation: 'text_to_video'
       }
     }
@@ -649,6 +688,15 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'video',
     protocol: 'winetoken-video',
     priceHint: '¥0.20/秒',
+    videoPricing: {
+      currency: 'CNY',
+      mode: 'seconds',
+      rates: {
+        '720p': { output: 0.2, reference_video: 0 },
+        '1080p': { output: 0.2, reference_video: 0 }
+      },
+      display_lines: ['720P / 1080P：¥0.20/秒']
+    },
     capabilityConfig: {
       version: 1,
       video: {
@@ -673,6 +721,14 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'video',
     protocol: 'winetoken-video',
     priceHint: '¥0.08/秒',
+    videoPricing: {
+      currency: 'CNY',
+      mode: 'seconds',
+      rates: {
+        '720p': { output: 0.08, reference_video: 0 }
+      },
+      display_lines: ['720P：¥0.08/秒']
+    },
     capabilityConfig: {
       version: 1,
       video: {
@@ -765,12 +821,106 @@ export const DEFAULT_CHANNEL_MODELS = Object.freeze({
   audio: 'winetoken::MiniMax-Speech'
 });
 
-/** 规范化站点根地址，去掉尾斜杠与重复 /v1。 */
+/** 规范化站点根地址，去掉尾斜杠与重复 /v1，并限制为 http/https 协议。 */
 export function normalizeGatewayOrigin(baseUrl) {
   let clean = String(baseUrl || DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
   if (!clean) return DEFAULT_BASE_URL;
   if (clean.endsWith('/v1')) clean = clean.slice(0, -3).replace(/\/+$/, '');
-  return clean || DEFAULT_BASE_URL;
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return DEFAULT_BASE_URL;
+    }
+    return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+  } catch {
+    return DEFAULT_BASE_URL;
+  }
+}
+
+/** 规范化定价数字显示（去掉多余尾随零）。 */
+function fmtPriceNum(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return '0';
+  return String(Number(n.toFixed(4)));
+}
+
+/** 把 /api/pricing 返回的 tiered_expr 安全解析为人类可读单价文案（严禁使用 eval）。 */
+export function formatBillingExprHint(billingExpr, { tags = [], capability = '' } = {}) {
+  const expr = String(billingExpr || '').trim();
+  if (!expr) return '';
+  const tagText = Array.isArray(tags) ? tags.join(',').toLowerCase() : String(tags || '').toLowerCase();
+  const isImage = capability === 'image' || tagText.includes('image') && !tagText.includes('video');
+  const isVideo = capability === 'video' || tagText.includes('video');
+
+  // 1) tier(..., fixed(x)) * image_count -> 按张计费
+  const imgFixed = expr.match(/fixed\(\s*([0-9.]+)\s*\)\s*\)*\s*\*\s*image_count/i);
+  if (imgFixed) {
+    const n = Number(imgFixed[1]);
+    return n === 0 ? '限免' : `¥${fmtPriceNum(n)}/张`;
+  }
+
+  // 2) 纯 fixed(x) -> 按次计费或限免
+  const plainFixed = expr.match(/^\s*tier\([^,]+,\s*fixed\(\s*([0-9.]+)\s*\)\s*\)\s*$/i);
+  if (plainFixed) {
+    const n = Number(plainFixed[1]);
+    return n === 0 ? '限免' : `¥${fmtPriceNum(n)}/次`;
+  }
+
+  // 3) 视频按秒计费（支持多分辨率分档）
+  if (expr.includes('u("seconds")') || expr.includes("u('seconds')") || isVideo) {
+    const secRates = [...expr.matchAll(/u\(\s*["']seconds["']\s*\)\s*\*\s*([0-9.]+)/gi)]
+      .map((m) => Number(m[1]))
+      .filter((n) => Number.isFinite(n) && n >= 0);
+    if (secRates.length > 0) {
+      const minRate = Math.min(...secRates);
+      const maxRate = Math.max(...secRates);
+      if (maxRate === 0) return '限免';
+      return minRate === maxRate
+        ? `¥${fmtPriceNum(minRate)}/秒`
+        : `¥${fmtPriceNum(minRate)}/秒起`;
+    }
+  }
+
+  // 4) 语音识别按小时：ao * x / 3600
+  const asrMatch = expr.match(/\bao\s*\*\s*([0-9.]+)\s*\/\s*3600\b/i);
+  if (asrMatch) {
+    const n = Number(asrMatch[1]);
+    return n === 0 ? '限免' : `¥${fmtPriceNum(n)}/小时`;
+  }
+
+  // 5) 文本/音频 Token 双价：p * x + c * y（含 len 分档时取最低档加"起"）
+  const pcMatches = [...expr.matchAll(/\bp\s*\*\s*([0-9.]+)\s*\+\s*c\s*\*\s*([0-9.]+)/gi)];
+  if (pcMatches.length > 0) {
+    const firstP = Number(pcMatches[0][1]);
+    const firstC = Number(pcMatches[0][2]);
+    if (firstP === 0 && firstC === 0 && pcMatches.every((m) => Number(m[1]) === 0 && Number(m[2]) === 0)) {
+      return '限免';
+    }
+    const suffix = pcMatches.length > 1 ? ' 每百万起' : ' 每百万';
+    return `¥${fmtPriceNum(firstP)}/¥${fmtPriceNum(firstC)}${suffix}`;
+  }
+
+  // 6) 语音合成按字符（如 p * 350 -> ¥3.5/万字符）
+  const ttsMatch = expr.match(/\bp\s*\*\s*([0-9.]+)\b/i);
+  if (ttsMatch && !isImage) {
+    const rawRate = Number(ttsMatch[1]);
+    if (rawRate === 0) return '限免';
+    const per10k = rawRate / 100;
+    return `¥${fmtPriceNum(per10k)}/万字符`;
+  }
+
+  return '';
+}
+
+/** 将 /api/pricing 的 tags 字段（支持逗号字符串或数组）归一化为字符串数组。 */
+function normalizeTags(rawTags) {
+  if (Array.isArray(rawTags)) {
+    return rawTags.map((t) => String(t || '').trim()).filter(Boolean);
+  }
+  if (typeof rawTags === 'string') {
+    return rawTags.split(',').map((t) => t.trim()).filter(Boolean);
+  }
+  return [];
 }
 
 /** 构造可供 BeefTV `host.channels.upsert` / `workspace.channel.upsert` 直接写入的完整渠道对象。 */
@@ -802,9 +952,14 @@ export function buildWinetokenModelChannel({
     ...activePresets.map((item) => ({
       model: item.model,
       displayName: item.displayName,
+      family: item.family || '',
       capability: item.capability,
       protocol: item.protocol,
       authType: 'bearer',
+      ...(item.priceHint ? { priceHint: item.priceHint } : {}),
+      ...(item.capability === 'video' && item.videoPricing
+        ? { videoPricing: structuredClone(item.videoPricing) }
+        : {}),
       capabilityConfig: structuredClone(item.capabilityConfig)
     })),
     ...customProfiles
@@ -823,29 +978,67 @@ export function buildWinetokenModelChannel({
   };
 }
 
-/** 实时拉取 WineToken /api/pricing 在售模型列表（用于 UI 展示新增模型与最新定价）。 */
-export async function fetchLivePricingCatalog(baseUrl = DEFAULT_BASE_URL, fetchFn = fetch) {
+/** 实时拉取 WineToken /api/pricing 在售模型列表与完整 tiered_expr 计价字段。 */
+export async function fetchLivePricingCatalog(baseUrl = DEFAULT_BASE_URL, fetchFn = fetch, options = {}) {
   const origin = normalizeGatewayOrigin(baseUrl);
-  const res = await fetchFn(`${origin}/api/pricing`, {
-    headers: { Accept: 'application/json' }
-  });
-  if (!res.ok) {
-    throw new Error(`拉取 WineToken 定价目录失败 (HTTP ${res.status})`);
+  const timeoutMs = Number(options?.timeoutMs) > 0 ? Number(options.timeoutMs) : 15000;
+  const controller = new AbortController();
+  const parentSignal = options?.signal;
+  const onAbort = () => controller.abort(parentSignal?.reason);
+  if (parentSignal) {
+    if (parentSignal.aborted) onAbort();
+    else parentSignal.addEventListener('abort', onAbort, { once: true });
   }
-  const payload = await res.json();
-  const rows = Array.isArray(payload?.data)
-    ? payload.data
-    : Array.isArray(payload?.items)
-      ? payload.items
-      : Array.isArray(payload)
-        ? payload
-        : [];
-  return rows
-    .filter((row) => row && typeof row.model_name === 'string' && row.model_name.trim())
-    .map((row) => ({
-      model: row.model_name.trim(),
-      tags: Array.isArray(row.tags) ? row.tags : [],
-      quotaType: Number(row.quota_type || 0),
-      modelPrice: Number(row.model_price || 0)
-    }));
+  const timer = setTimeout(() => controller.abort(new Error(`拉取定价目录超时（>${Math.round(timeoutMs / 1000)}s）`)), timeoutMs);
+  if (typeof timer.unref === 'function') timer.unref();
+
+  let res;
+  try {
+    res = await fetchFn(`${origin}/api/pricing`, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal
+    });
+    if (!res.ok) {
+      throw new Error(`拉取 WineToken 定价目录失败 (HTTP ${res.status})`);
+    }
+    const payload = await res.json();
+    const rows = Array.isArray(payload?.data)
+      ? payload.data
+      : Array.isArray(payload?.items)
+        ? payload.items
+        : Array.isArray(payload)
+          ? payload
+          : [];
+    const presetMap = new Map(WINETOKEN_PRESET_MODELS.map((item) => [item.model, item]));
+    return rows
+      .filter((row) => row && typeof row.model_name === 'string' && row.model_name.trim())
+      .map((row) => {
+        const model = row.model_name.trim();
+        const tags = normalizeTags(row.tags);
+        const billingMode = typeof row.billing_mode === 'string' ? row.billing_mode.trim() : '';
+        const billingExpr = typeof row.billing_expr === 'string' ? row.billing_expr.trim() : '';
+        const preset = presetMap.get(model);
+        const computedPriceHint = formatBillingExprHint(billingExpr, {
+          tags,
+          capability: preset?.capability || ''
+        });
+        return {
+          model,
+          tags,
+          quotaType: Number(row.quota_type || 0),
+          modelPrice: Number(row.model_price || 0),
+          modelRatio: Number(row.model_ratio || 0),
+          completionRatio: Number(row.completion_ratio || 0),
+          billingMode,
+          billingExpr,
+          billingUsageSchema: row.billing_usage_schema ?? null,
+          billingUsageExamples: Array.isArray(row.billing_usage_examples) ? row.billing_usage_examples : [],
+          ordinaryPricing: Boolean(row.ordinary_pricing),
+          computedPriceHint
+        };
+      });
+  } finally {
+    clearTimeout(timer);
+    if (parentSignal) parentSignal.removeEventListener('abort', onAbort);
+  }
 }

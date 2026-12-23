@@ -30,11 +30,80 @@ const XAI_RATIOS = [
   { label: '5:2', value: 5 / 2 }
 ];
 
+/** 校验网关地址协议仅允许 http/https。 */
+export function assertHttpUrl(rawUrl, fallback = DEFAULT_GATEWAY_ORIGIN) {
+  const clean = String(rawUrl || fallback).trim().replace(/\/+$/, '');
+  if (!clean) return fallback;
+  let parsed;
+  try {
+    parsed = new URL(clean);
+  } catch {
+    throw new Error(`网关地址格式无效：${clean}`);
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`不支持的网关协议（仅允许 http/https）：${parsed.protocol}`);
+  }
+  return clean;
+}
+
 /** 规范化网关根路径到 `/v1`。 */
 export function normalizeV1Base(baseUrl) {
-  const clean = String(baseUrl || DEFAULT_GATEWAY_ORIGIN).trim().replace(/\/+$/, '');
-  if (!clean) return `${DEFAULT_GATEWAY_ORIGIN}/v1`;
+  const clean = assertHttpUrl(baseUrl, DEFAULT_GATEWAY_ORIGIN);
   return clean.endsWith('/v1') ? clean : `${clean}/v1`;
+}
+
+/** 创建带内置超时的 AbortSignal，并联动外部取消信号。 */
+export function withTimeoutSignal(parentSignal, timeoutMs = 60000) {
+  const controller = new AbortController();
+  let timer = null;
+  const onParentAbort = () => {
+    controller.abort(parentSignal?.reason ?? new Error('请求已取消'));
+  };
+  if (parentSignal) {
+    if (parentSignal.aborted) {
+      onParentAbort();
+      return { signal: controller.signal, cleanup: () => {} };
+    }
+    parentSignal.addEventListener('abort', onParentAbort, { once: true });
+  }
+  if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+    timer = setTimeout(() => {
+      controller.abort(new Error(`请求超时（>${Math.round(timeoutMs / 1000)}s）`));
+    }, timeoutMs);
+    if (typeof timer.unref === 'function') timer.unref();
+  }
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      if (timer) clearTimeout(timer);
+      if (parentSignal) parentSignal.removeEventListener('abort', onParentAbort);
+    }
+  };
+}
+
+/** 根据 MIME 类型推断上传文件扩展名。 */
+export function mimeToExtension(mimeType = 'image/png') {
+  const lower = String(mimeType || '').split(';')[0].trim().toLowerCase();
+  if (lower === 'image/jpeg' || lower === 'image/jpg') return 'jpg';
+  if (lower === 'image/webp') return 'webp';
+  if (lower === 'image/gif') return 'gif';
+  if (lower === 'image/bmp') return 'bmp';
+  if (lower === 'image/avif') return 'avif';
+  return 'png';
+}
+
+/** 从响应对象中稳健提取用量/计费明细。 */
+export function extractUsage(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  if (payload.usage && typeof payload.usage === 'object') return payload.usage;
+  if (payload.data && typeof payload.data === 'object' && !Array.isArray(payload.data)) {
+    if (payload.data.usage && typeof payload.data.usage === 'object') return payload.data.usage;
+    if (Array.isArray(payload.data.billing) && payload.data.billing[0]) return payload.data.billing[0];
+    if (payload.data.billing && typeof payload.data.billing === 'object') return payload.data.billing;
+  }
+  if (Array.isArray(payload.billing) && payload.billing[0]) return payload.billing[0];
+  if (payload.billing && typeof payload.billing === 'object') return payload.billing;
+  return null;
 }
 
 /** 将比例字符串（如 16:9）或像素串统一对齐为 32 倍数像素尺寸。 */
@@ -97,9 +166,16 @@ export function parseDataUrl(dataUrl) {
   const mimeMatch = header.match(/^data:([^;]+)/i);
   const mimeType = mimeMatch ? mimeMatch[1].toLowerCase() : 'image/png';
   const isBase64 = /;base64/i.test(header);
-  const bytes = isBase64
-    ? Buffer.from(body, 'base64')
-    : Buffer.from(decodeURIComponent(body), 'utf8');
+  let bytes;
+  if (isBase64) {
+    bytes = Buffer.from(body, 'base64');
+  } else {
+    try {
+      bytes = Buffer.from(decodeURIComponent(body), 'utf8');
+    } catch {
+      return null;
+    }
+  }
   return { mimeType, bytes };
 }
 

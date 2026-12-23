@@ -2,7 +2,7 @@
 /**
  * WineToken BeefTV 客户端入口 (beeftv.client)
  * 提供：
- *   1. 「设置 -> 插件设置」WineToken 专属一键配置面板（预选 46 模型 + 网关切换 + 实时代价核对 + 填 Key 一键写入宿主渠道）
+ *   1. 「设置 -> 插件设置」WineToken 专属一键配置面板（动态预置模型 + 网关切换 + 实时代价核对 + 填 Key 一键写入宿主渠道）
  *   2. 首次启动检测宿主未配置 WineToken API Key 时自动提示引导前往填写
  *   3. 导出 BUILTIN_SERVICE_PRESET 对齐合作渠道预设规范
  */
@@ -37,6 +37,13 @@ const CAPABILITY_LABELS = {
   video: { label: '视频', color: '#7c3aed', bg: 'rgba(124, 58, 237, 0.12)' },
   audio: { label: '音频', color: '#d97706', bg: 'rgba(217, 119, 6, 0.12)' }
 };
+
+const PRESET_TOTAL_COUNT = WINETOKEN_PRESET_MODELS.length;
+const PRESET_CAPABILITY_COUNTS = WINETOKEN_PRESET_MODELS.reduce((acc, item) => {
+  const key = item.capability || 'text';
+  acc[key] = (acc[key] || 0) + 1;
+  return acc;
+}, {});
 
 function getReact(host) {
   if (host?.React) return host.React;
@@ -111,13 +118,13 @@ function createWinetokenSettingsPanel(host) {
         ? existingChannel.models
         : WINETOKEN_PRESET_MODELS.map((item) => item.model)
     );
-    const [liveModels, setLiveModels] = React.useState([]);
+    const [liveCatalog, setLiveCatalog] = React.useState([]);
     const [checking, setChecking] = React.useState(false);
     const [saving, setSaving] = React.useState(false);
     const [statusMsg, setStatusMsg] = React.useState(
       existingChannel?.hasApiKey || existingChannel?.apiKey
         ? `已接入「WineToken」渠道（当前启用 ${existingChannel.models?.length || 0} 个模型）`
-        : '预置全站 46 个对话/图像/视频/音频模型，填写 WineToken API Key 后点击下方按钮立即生效。'
+        : `预置全站 ${PRESET_TOTAL_COUNT} 个对话/图像/视频/音频模型，填写 WineToken API Key 后点击下方按钮立即生效。`
     );
     const [errorMsg, setErrorMsg] = React.useState('');
 
@@ -133,7 +140,7 @@ function createWinetokenSettingsPanel(host) {
       setErrorMsg('');
       try {
         const pricing = await fetchLivePricingCatalog(origin);
-        setLiveModels(pricing.map((it) => it.model));
+        setLiveCatalog(pricing);
         let upstreamCount = 0;
         if (apiKey.trim() && typeof host?.channels?.fetchCatalog === 'function') {
           try {
@@ -202,7 +209,7 @@ function createWinetokenSettingsPanel(host) {
     const visiblePresets = WINETOKEN_PRESET_MODELS.filter(
       (item) => activeTab === 'all' || item.capability === activeTab
     );
-    const liveSet = new Set(liveModels);
+    const liveMap = new Map(liveCatalog.map((it) => [it.model, it]));
 
     return h(
       'div',
@@ -222,7 +229,7 @@ function createWinetokenSettingsPanel(host) {
           'div',
           { style: { display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, fontSize: '14px' } },
           renderWinetokenBadge(h),
-          'WineToken 全模态算力渠道（已预置 46 个模型）'
+          `WineToken 全模态算力渠道（已预置 ${PRESET_TOTAL_COUNT} 个模型）`
         ),
         h(
           'div',
@@ -258,10 +265,11 @@ function createWinetokenSettingsPanel(host) {
             'button',
             {
               type: 'button',
+              title: '大陆加速入口当前为明文 HTTP，建议仅在 HTTPS 主站不可达时临时使用',
               onClick: () => setBaseUrl(CN_BASE_URL),
               style: { padding: '6px 10px', borderRadius: '6px', cursor: 'pointer', fontSize: '12px' }
             },
-            '大陆加速'
+            '大陆加速 (HTTP)'
           )
         ),
         h(
@@ -344,11 +352,11 @@ function createWinetokenSettingsPanel(host) {
         'div',
         { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
         [
-          ['all', `全部 (${WINETOKEN_PRESET_MODELS.length})`],
-          ['text', '文本 (27)'],
-          ['image', '图像 (6)'],
-          ['video', '视频 (6)'],
-          ['audio', '音频 (7)']
+          ['all', `全部 (${PRESET_TOTAL_COUNT})`],
+          ['text', `文本 (${PRESET_CAPABILITY_COUNTS.text || 0})`],
+          ['image', `图像 (${PRESET_CAPABILITY_COUNTS.image || 0})`],
+          ['video', `视频 (${PRESET_CAPABILITY_COUNTS.video || 0})`],
+          ['audio', `音频 (${PRESET_CAPABILITY_COUNTS.audio || 0})`]
         ].map(([key, label]) =>
           h(
             'button',
@@ -383,15 +391,18 @@ function createWinetokenSettingsPanel(host) {
         visiblePresets.map((item) => {
           const checked = selectedModels.includes(item.model);
           const badge = CAPABILITY_LABELS[item.capability] || CAPABILITY_LABELS.text;
-          const onlineTag = liveSet.size > 0 && liveSet.has(item.model) ? '在架' : '';
+          const liveEntry = liveMap.get(item.model);
+          const onlineTag = liveEntry ? '在架' : '';
+          const priceLabel = liveEntry?.computedPriceHint || item.priceHint || '';
           return h(
             'label',
             {
               key: item.model,
+              title: priceLabel ? `${item.displayName} · ${priceLabel}` : item.displayName,
               style: {
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px',
+                gap: '6px',
                 padding: '7px 10px',
                 borderRadius: '8px',
                 border: '1px solid rgba(148, 163, 184, 0.25)',
@@ -423,7 +434,19 @@ function createWinetokenSettingsPanel(host) {
               { style: { flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
               item.displayName
             ),
-            onlineTag && h('span', { style: { fontSize: '11px', color: '#059669' } }, onlineTag)
+            priceLabel &&
+              h(
+                'span',
+                {
+                  style: {
+                    fontSize: '11px',
+                    color: priceLabel === '限免' || priceLabel.includes('0.00') ? '#059669' : '#64748b',
+                    flexShrink: 0
+                  }
+                },
+                priceLabel
+              ),
+            onlineTag && h('span', { style: { fontSize: '11px', color: '#059669', flexShrink: 0 } }, onlineTag)
           );
         })
       )
@@ -445,7 +468,7 @@ export const BUILTIN_SERVICE_PRESET = {
   hostSuffixes: ['.winetoken.asia'],
   candidates: { text: 'chat-completion', audio: 'openai-audio' },
   models: WINETOKEN_PRESET_MODELS,
-  presetDescription: '对话、图像、视频与语音全站 46 模型',
+  presetDescription: `对话、图像、视频与语音全站 ${PRESET_TOTAL_COUNT} 模型`,
   providerIntro: WINETOKEN_PROVIDER_INTRO,
   declaresReferenceMediaTransport: false,
   buildChannel(args) {

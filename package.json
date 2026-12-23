@@ -1,9 +1,21 @@
 {
   "name": "beeftv-plugin-winetoken",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "WineToken 算力与全模态渠道插件：预置站内 47 个对话、生图、生视频与音频模型，填入 API Key 或从 DeepSeek Harness 导入即可开箱使用。",
   "type": "module",
   "main": "./client/index.js",
+  "author": "WineToken",
+  "homepage": "https://github.com/AyzRuoshui/beeftv-plugin-winetoken",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AyzRuoshui/beeftv-plugin-winetoken.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test tests/plugin.test.mjs"
+  },
   "files": [
     "README.md",
     "package.json",
