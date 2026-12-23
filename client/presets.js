@@ -1,8 +1,8 @@
 // -*- coding: utf-8 -*-
 /**
  * WineToken 全站预置模型目录与渠道构建器
- * 模型清单对齐 https://www.winetoken.asia/api/pricing 实时在售全量目录（共 46 个模型）：
- *   - 27 文本 / 多模态推理模型 (chat-completion)
+ * 模型清单对齐 https://www.winetoken.asia/api/pricing 实时在售全量目录（共 47 个模型）：
+ *   - 28 文本 / 多模态推理模型 (chat-completion)
  *   - 6  图像生成与编辑模型 (winetoken-image)
  *   - 6  异步视频生成模型 (winetoken-video)
  *   - 7  语音合成 / 转写模型 (openai-audio)
@@ -95,7 +95,7 @@ function createAudioCapability() {
 }
 
 export const WINETOKEN_PRESET_MODELS = [
-  // ── 文本 / 多模态推理模型 (27) ──
+  // ── 文本 / 多模态推理模型 (28) ──
   {
     model: 'deepseek-v4.1-flash-free',
     displayName: 'DeepSeek V4.1 Flash (Free)',
@@ -111,14 +111,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'DeepSeek 文本',
     capability: 'text',
     protocol: 'chat-completion',
-    capabilityConfig: createTextCapability({ thinking: true })
-  },
-  {
-    model: 'deepseek-v4.1-flash-1214',
-    displayName: 'DeepSeek V4.1 Flash (1214)',
-    family: 'DeepSeek 文本',
-    capability: 'text',
-    protocol: 'chat-completion',
+    priceHint: '¥0.5/¥1 每百万',
     capabilityConfig: createTextCapability({ thinking: true })
   },
   {
@@ -127,6 +120,16 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'DeepSeek 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥2/¥6 每百万',
+    capabilityConfig: createTextCapability({ thinking: true })
+  },
+  {
+    model: 'deepseek-v3.2',
+    displayName: 'DeepSeek V3.2',
+    family: 'DeepSeek 文本',
+    capability: 'text',
+    protocol: 'chat-completion',
+    priceHint: '¥0.001/次',
     capabilityConfig: createTextCapability({ thinking: true })
   },
   {
@@ -135,6 +138,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'Claude 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥6/¥30 每百万',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
@@ -143,6 +147,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'Gemini 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥0.03/次',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
@@ -151,6 +156,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'Gemini 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥0.09/次',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
@@ -159,6 +165,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'OpenAI 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥1/¥2 每百万',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
@@ -167,6 +174,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'OpenAI 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥2/¥10 每百万起',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
@@ -175,6 +183,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'OpenAI 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥0.5/¥2.5 每百万起',
     capabilityConfig: createTextCapability({ thinking: true })
   },
   {
@@ -183,6 +192,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'OpenAI 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥0.5/¥1 每百万',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
@@ -191,6 +201,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'xAI 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥1.1/¥3.3 每百万',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
@@ -199,6 +210,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '智谱 GLM',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥3/¥10 每百万',
     capabilityConfig: createTextCapability({ thinking: true })
   },
   {
@@ -207,6 +219,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '智谱 GLM',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥1/¥2 每百万',
     capabilityConfig: createTextCapability({ thinking: true })
   },
   {
@@ -215,6 +228,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'Kimi 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '限免',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
@@ -223,6 +237,16 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'Kimi 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥4/¥20 每百万',
+    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
+  },
+  {
+    model: 'kimi-k3.2-flash',
+    displayName: 'Kimi K3.2 Flash',
+    family: 'Kimi 文本',
+    capability: 'text',
+    protocol: 'chat-completion',
+    priceHint: '¥1/¥2 每百万',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
@@ -231,6 +255,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'Qwen 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥3/¥10 每百万',
     capabilityConfig: createTextCapability({ thinking: true })
   },
   {
@@ -239,6 +264,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '混元 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥2/¥6 每百万',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
@@ -247,6 +273,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '混元 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '限免',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
@@ -255,6 +282,16 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'MiniMax 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥2/¥6 每百万',
+    capabilityConfig: createTextCapability({ thinking: true })
+  },
+  {
+    model: 'minimax-m4-highspeed',
+    displayName: 'MiniMax M4 HighSpeed',
+    family: 'MiniMax 文本',
+    capability: 'text',
+    protocol: 'chat-completion',
+    priceHint: '¥4/¥12 每百万',
     capabilityConfig: createTextCapability({ thinking: true })
   },
   {
@@ -263,6 +300,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'MiniMax 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥0.5/¥2 每百万',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
@@ -271,15 +309,8 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'MiMo 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥1.5/¥3 每百万',
     capabilityConfig: createTextCapability({ thinking: true })
-  },
-  {
-    model: 'muse-spark',
-    displayName: 'Muse Spark',
-    family: 'Muse 文本',
-    capability: 'text',
-    protocol: 'chat-completion',
-    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
     model: 'muse-ember-1.1',
@@ -287,6 +318,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'Muse 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '限免',
     capabilityConfig: createTextCapability({ thinking: true })
   },
   {
@@ -295,6 +327,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '盘古 文本',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥2/¥6 每百万',
     capabilityConfig: createTextCapability({ thinking: true })
   },
   {
@@ -303,6 +336,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '商汤日日新',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '限免',
     capabilityConfig: createTextCapability({ thinking: false })
   },
   {
@@ -311,6 +345,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '阶跃星辰',
     capability: 'text',
     protocol: 'chat-completion',
+    priceHint: '¥2/¥4 每百万',
     capabilityConfig: createTextCapability({ thinking: true })
   },
 
@@ -517,6 +552,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'MiniMax 视频',
     capability: 'video',
     protocol: 'winetoken-video',
+    priceHint: '¥0.12/秒起',
     capabilityConfig: {
       version: 1,
       video: {
@@ -540,6 +576,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '可灵视频',
     capability: 'video',
     protocol: 'winetoken-video',
+    priceHint: '¥0.12/秒起',
     capabilityConfig: {
       version: 1,
       video: {
@@ -563,6 +600,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'Seedance 视频',
     capability: 'video',
     protocol: 'winetoken-video',
+    priceHint: '¥0.45/秒',
     capabilityConfig: {
       version: 1,
       video: {
@@ -586,6 +624,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'Wan 视频',
     capability: 'video',
     protocol: 'winetoken-video',
+    priceHint: '¥0.25/秒起',
     capabilityConfig: {
       version: 1,
       video: {
@@ -609,6 +648,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'Grok 视频',
     capability: 'video',
     protocol: 'winetoken-video',
+    priceHint: '¥0.20/秒',
     capabilityConfig: {
       version: 1,
       video: {
@@ -632,6 +672,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: 'Omni 视频',
     capability: 'video',
     protocol: 'winetoken-video',
+    priceHint: '¥0.08/秒',
     capabilityConfig: {
       version: 1,
       video: {
@@ -657,6 +698,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '语音合成',
     capability: 'audio',
     protocol: 'openai-audio',
+    priceHint: '¥3.5/万字符',
     capabilityConfig: createAudioCapability()
   },
   {
@@ -665,6 +707,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '语音合成',
     capability: 'audio',
     protocol: 'openai-audio',
+    priceHint: '¥0.8/万字符',
     capabilityConfig: createAudioCapability()
   },
   {
@@ -673,6 +716,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '语音合成',
     capability: 'audio',
     protocol: 'openai-audio',
+    priceHint: '¥1.0/万字符',
     capabilityConfig: createAudioCapability()
   },
   {
@@ -681,6 +725,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '语音合成',
     capability: 'audio',
     protocol: 'openai-audio',
+    priceHint: '¥1.4/万字符',
     capabilityConfig: createAudioCapability()
   },
   {
@@ -689,6 +734,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '语音合成',
     capability: 'audio',
     protocol: 'openai-audio',
+    priceHint: '¥1.5/¥12 每百万',
     capabilityConfig: createAudioCapability()
   },
   {
@@ -697,6 +743,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '语音合成',
     capability: 'audio',
     protocol: 'openai-audio',
+    priceHint: '¥1.4/万字符',
     capabilityConfig: createAudioCapability()
   },
   {
@@ -705,6 +752,7 @@ export const WINETOKEN_PRESET_MODELS = [
     family: '语音识别',
     capability: 'audio',
     protocol: 'openai-audio',
+    priceHint: '¥2.5/小时',
     capabilityConfig: createAudioCapability()
   }
 ];
