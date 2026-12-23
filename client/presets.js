@@ -142,8 +142,8 @@ export const WINETOKEN_PRESET_MODELS = [
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
-    model: 'gemini-4-hydrogen',
-    displayName: 'Gemini 4 Hydrogen',
+    model: 'gemini-4-helium',
+    displayName: 'Gemini 4 Helium',
     family: 'Gemini 文本',
     capability: 'text',
     protocol: 'chat-completion',

@@ -5,7 +5,7 @@
 ## 包含能力
 
 1. **全量预置模型（共 47 个，对应 `https://www.winetoken.asia/api/pricing`）**
-   - 文本 / 多模态推理（28）：`deepseek-v4.1-flash-free`、`deepseek-v4-pro`、`claude-opus-5-5`、`gemini-4-hydrogen`、`gemini-4-neon`、`gpt-6-luna`、`gpt-6.3-astra`、`grok-4.7`、`glm-5.4`、`kimi-k3`、`qwen4-max`、`hy4`、`minimax-m4` 等
+   - 文本 / 多模态推理（28）：`deepseek-v4.1-flash-free`、`deepseek-v4-pro`、`claude-opus-5-5`、`gemini-4-helium`、`gemini-4-neon`、`gpt-6-luna`、`gpt-6.3-astra`、`grok-4.7`、`glm-5.4`、`kimi-k3`、`qwen4-max`、`hy4`、`minimax-m4` 等
    - 图像生成与编辑（6）：`sensenova-u1.6-lite`（限免）、`nano-banana-2.1`、`nano-banana-3`、`gpt-image-2.6-flare`、`gpt-image-2.6-sunburst`、`grok-imagine-image-2.0`
    - 异步视频生成（6）：`MiniMax-H3`、`Kling-V3`、`seedance-2.5`、`happywan`、`grok-imagine-video-1.5`、`omni-1.2-flash`
    - 语音合成与转写（7）：`MiniMax-Speech`、`MiniMax-Transcribe`、`qwen3-tts-flash`、`qwen-audio-3.0/3.1-tts-*`
@@ -21,13 +21,13 @@
 BeefTV ->「插件」->「安装」-> 选择「npm 包」-> 粘贴下面任一地址 ->「下一步」-> 勾选风险确认 ->「确认安装」：
 
 ```
-https://github.com/AyzRuoshui/dsh-plugin-winetoken/releases/download/beeftv-plugin-winetoken-v1.0.0/beeftv-plugin-winetoken-1.0.0.tgz
+https://github.com/AyzRuoshui/beeftv-plugin-winetoken/releases/download/beeftv-plugin-winetoken-v1.0.4/beeftv-plugin-winetoken-1.0.4.tgz
 ```
 
 国内网络改用加速地址（同样在 BeefTV 白名单内）：
 
 ```
-https://gh-proxy.com/https://github.com/AyzRuoshui/dsh-plugin-winetoken/releases/download/beeftv-plugin-winetoken-v1.0.0/beeftv-plugin-winetoken-1.0.0.tgz
+https://gh-proxy.com/https://github.com/AyzRuoshui/beeftv-plugin-winetoken/releases/download/beeftv-plugin-winetoken-v1.0.4/beeftv-plugin-winetoken-1.0.4.tgz
 ```
 
 > 注意：插件包**不能**从 `https://www.winetoken.asia/...` 或 `http://8.136.29.218/...` 下载。
