@@ -1,6 +1,6 @@
 {
   "name": "beeftv-plugin-winetoken",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "WineToken 算力与全模态渠道插件：预置站内 47 个对话、生图、生视频与音频模型，填入 API Key 或从 DeepSeek Harness 导入即可开箱使用。",
   "type": "module",
   "main": "./client/index.js",
@@ -81,7 +81,9 @@
           "baseUrl": "https://www.winetoken.asia",
           "requiresPublicMediaUrls": false,
           "mediaTransport": {
-            "image": "inline"
+            "image": "inline",
+            "video": "inline",
+            "audio": "inline"
           },
           "auth": {
             "type": "bearer",
@@ -108,21 +110,28 @@
               "type": "string",
               "required": false,
               "mapping": "size / aspect_ratio",
-              "description": "画幅比例（如 1:1、16:9、9:16、3:4、4:3）或像素尺寸（如 1024x1024）。"
+              "description": "画幅比例（如 1:1、16:9、9:16、3:4、4:3、21:9）或像素尺寸（如 1024x1024）；provider 同时兼容 size 入参。"
             },
             {
               "name": "quality",
               "type": "string",
               "required": false,
               "mapping": "quality",
-              "description": "Nano Banana 清晰度档位（1k/auto、2k->medium、4k->high）。"
+              "description": "Nano Banana 清晰度档位：2k/medium 映射为 quality: \"medium\"，4k/high 映射为 quality: \"high\"；1k/auto 省略该字段。"
+            },
+            {
+              "name": "imageCount",
+              "type": "integer",
+              "required": false,
+              "mapping": "n",
+              "description": "单次出图数量（站内 6 款图像模型当前均为 singleNOnly，目录声明 maxOutputs: 1；多图并发请拆分为多次请求）。"
             },
             {
               "name": "images",
               "type": "media[]",
               "required": false,
-              "mapping": "images / multipart image",
-              "description": "参考图列表，按模型族自动路由至 /v1/images/generations 或 /v1/images/edits。"
+              "mapping": "images / image / image_url",
+              "description": "参考图列表：nano-banana 仍走 /v1/images/generations（images:[{url}]）；sensenova 走 JSON /v1/images/edits（images:[{image_url}]）；gpt-image 走 multipart /v1/images/edits（data URL 用 image，外链用 image_url）；grok 不支持参考图。"
             }
           ]
         },
@@ -142,7 +151,9 @@
           "baseUrl": "https://www.winetoken.asia",
           "requiresPublicMediaUrls": false,
           "mediaTransport": {
-            "image": "inline"
+            "image": "inline",
+            "video": "inline",
+            "audio": "inline"
           },
           "auth": {
             "type": "bearer",
@@ -169,14 +180,14 @@
               "type": "integer",
               "required": false,
               "mapping": "duration / seconds",
-              "description": "视频时长（秒）。"
+              "description": "视频时长（秒）：MiniMax-H3 为 4-15，seedance-2.5 为 5-30，happywan 为 4-45，omni-1.2-flash 为 3-15，Kling-V3 为 5/6/10/15，grok-imagine-video-1.5 为 5/10。"
             },
             {
               "name": "resolution",
               "type": "string",
               "required": false,
               "mapping": "resolution",
-              "description": "目标清晰度（480P / 720P / 768P / 1080P / 2K）。"
+              "description": "目标清晰度（按模型约束映射：MiniMax-H3 / Kling-V3 为 768P/2K；seedance-2.5 / omni-1.2-flash 为 720P；happywan 为 480P/720P/1080P；grok-imagine-video-1.5 为 720P/1080P）。"
             },
             {
               "name": "aspectRatio",
@@ -186,11 +197,32 @@
               "description": "画幅比例（16:9、9:16、1:1、4:3、3:4、21:9、adaptive）。"
             },
             {
+              "name": "generateAudio",
+              "type": "boolean",
+              "required": false,
+              "mapping": "enable_audio / generate_audio",
+              "description": "原生音频开关：MiniMax-H3 支持且服务端默认开启（enable_audio）；happywan 支持且默认关闭（generate_audio）；其余模型不支持。"
+            },
+            {
               "name": "images",
               "type": "media[]",
               "required": false,
-              "mapping": "first_frame / last_frame / reference_images",
-              "description": "首帧、尾帧或主体参考图列表，按 media.role 精确映射。"
+              "mapping": "image / image_url / first_frame_image / last_frame / metadata.last_frame_image / metadata.content / reference_images",
+              "description": "首帧、尾帧或主体参考图列表，按 media.role 与模型族精确映射。"
+            },
+            {
+              "name": "videos",
+              "type": "media[]",
+              "required": false,
+              "mapping": "metadata.content / reference_videos",
+              "description": "参考视频列表（仅 MiniMax-H3 / seedance-2.5 / happywan 支持；其余模型将明确拦截）。"
+            },
+            {
+              "name": "audios",
+              "type": "media[]",
+              "required": false,
+              "mapping": "metadata.content / reference_audios",
+              "description": "参考音频列表（仅 MiniMax-H3 / seedance-2.5 / happywan 支持；其余模型将明确拦截）。"
             }
           ]
         }

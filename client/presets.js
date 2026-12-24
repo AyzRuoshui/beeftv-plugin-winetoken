@@ -24,6 +24,7 @@ const IMAGE_STANDARD_SIZES = [
   '3:4',
   '3:2',
   '2:3',
+  '21:9',
   '1024x1024',
   '1792x1024',
   '1024x1792',
@@ -112,7 +113,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'text',
     protocol: 'chat-completion',
     priceHint: '¥0.5/¥1 每百万',
-    capabilityConfig: createTextCapability({ thinking: true })
+    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
     model: 'deepseek-v4-pro',
@@ -130,7 +131,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'text',
     protocol: 'chat-completion',
     priceHint: '¥0.001/次',
-    capabilityConfig: createTextCapability({ thinking: true })
+    capabilityConfig: createTextCapability({ thinking: false })
   },
   {
     model: 'claude-opus-5-5',
@@ -184,7 +185,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'text',
     protocol: 'chat-completion',
     priceHint: '¥0.5/¥2.5 每百万起',
-    capabilityConfig: createTextCapability({ thinking: true })
+    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
     model: 'gpt-5.6-luna',
@@ -211,7 +212,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'text',
     protocol: 'chat-completion',
     priceHint: '¥3/¥10 每百万',
-    capabilityConfig: createTextCapability({ thinking: true })
+    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
     model: 'glm-5.3-flash',
@@ -220,7 +221,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'text',
     protocol: 'chat-completion',
     priceHint: '¥1/¥2 每百万',
-    capabilityConfig: createTextCapability({ thinking: true })
+    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
     model: 'kimi-k3',
@@ -256,7 +257,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'text',
     protocol: 'chat-completion',
     priceHint: '¥3/¥10 每百万',
-    capabilityConfig: createTextCapability({ thinking: true })
+    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
     model: 'hy4',
@@ -283,7 +284,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'text',
     protocol: 'chat-completion',
     priceHint: '¥2/¥6 每百万',
-    capabilityConfig: createTextCapability({ thinking: true })
+    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
     model: 'minimax-m4-highspeed',
@@ -292,7 +293,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'text',
     protocol: 'chat-completion',
     priceHint: '¥4/¥12 每百万',
-    capabilityConfig: createTextCapability({ thinking: true })
+    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
     model: 'minimax-m3.1-flash',
@@ -310,7 +311,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'text',
     protocol: 'chat-completion',
     priceHint: '¥1.5/¥3 每百万',
-    capabilityConfig: createTextCapability({ thinking: true })
+    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
     model: 'muse-ember-1.1',
@@ -319,7 +320,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'text',
     protocol: 'chat-completion',
     priceHint: '限免',
-    capabilityConfig: createTextCapability({ thinking: true })
+    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
     model: 'openpangu-2.1-pro',
@@ -337,7 +338,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'text',
     protocol: 'chat-completion',
     priceHint: '限免',
-    capabilityConfig: createTextCapability({ thinking: false })
+    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
     model: 'step-5',
@@ -346,7 +347,7 @@ export const WINETOKEN_PRESET_MODELS = [
     capability: 'text',
     protocol: 'chat-completion',
     priceHint: '¥2/¥4 每百万',
-    capabilityConfig: createTextCapability({ thinking: true })
+    capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
 
   // ── 图像生成与参考编辑模型 (6) ──
@@ -377,7 +378,7 @@ export const WINETOKEN_PRESET_MODELS = [
         sequentialGeneration: { supported: false, default: false },
         responseFormat: { supported: true, value: 'url' },
         outputFormat: { supported: false },
-        maxOutputs: 4
+        maxOutputs: 1
       }
     }
   },
@@ -412,7 +413,7 @@ export const WINETOKEN_PRESET_MODELS = [
         sequentialGeneration: { supported: false, default: false },
         responseFormat: { supported: true, value: 'url' },
         outputFormat: { supported: false },
-        maxOutputs: 4
+        maxOutputs: 1
       }
     }
   },
@@ -447,7 +448,7 @@ export const WINETOKEN_PRESET_MODELS = [
         sequentialGeneration: { supported: false, default: false },
         responseFormat: { supported: true, value: 'url' },
         outputFormat: { supported: false },
-        maxOutputs: 4
+        maxOutputs: 1
       }
     }
   },
@@ -478,7 +479,7 @@ export const WINETOKEN_PRESET_MODELS = [
         sequentialGeneration: { supported: false, default: false },
         responseFormat: { supported: true, value: 'url' },
         outputFormat: { supported: false },
-        maxOutputs: 4
+        maxOutputs: 1
       }
     }
   },
@@ -509,7 +510,7 @@ export const WINETOKEN_PRESET_MODELS = [
         sequentialGeneration: { supported: false, default: false },
         responseFormat: { supported: true, value: 'url' },
         outputFormat: { supported: false },
-        maxOutputs: 4
+        maxOutputs: 1
       }
     }
   },
@@ -540,7 +541,7 @@ export const WINETOKEN_PRESET_MODELS = [
         sequentialGeneration: { supported: false, default: false },
         responseFormat: { supported: true, value: 'url' },
         outputFormat: { supported: false },
-        maxOutputs: 4
+        maxOutputs: 1
       }
     }
   },
@@ -567,12 +568,12 @@ export const WINETOKEN_PRESET_MODELS = [
       version: 1,
       video: {
         references: { ...VIDEO_REFERENCES_BASE, maxImages: 9, maxVideos: 3, maxVideoDurationSeconds: 15, maxVideoTotalDurationSeconds: 15, maxAudios: 3, maxAudioDurationSeconds: 15, maxAudioTotalDurationSeconds: 15 },
-        duration: { selection: 'enum', values: [4, 5, 6, 10, 15], default: 5 },
+        duration: { selection: 'range', min: 4, max: 15, step: 1, default: 5 },
         ratios: ['adaptive', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
         defaultRatio: '16:9',
         resolutions: ['768P', '2K'],
         defaultResolution: '768P',
-        generateAudio: { supported: false, default: false },
+        generateAudio: { supported: true, default: true },
         watermark: { supported: false, default: false },
         returnLastFrame: { supported: false, default: false },
         operations: ['text_to_video', 'image_to_video', 'reference_to_video'],
@@ -600,7 +601,7 @@ export const WINETOKEN_PRESET_MODELS = [
       version: 1,
       video: {
         references: { ...VIDEO_REFERENCES_BASE, maxImages: 2 },
-        duration: { selection: 'enum', values: [5, 10], default: 5 },
+        duration: { selection: 'enum', values: [5, 6, 10, 15], default: 5 },
         ratios: ['16:9', '9:16', '1:1'],
         defaultRatio: '16:9',
         resolutions: ['768P', '2K'],
@@ -624,22 +625,20 @@ export const WINETOKEN_PRESET_MODELS = [
       currency: 'CNY',
       mode: 'seconds',
       rates: {
-        '480p': { output: 0.45, reference_video: 0 },
-        '720p': { output: 0.45, reference_video: 0 },
-        '1080p': { output: 0.45, reference_video: 0 }
+        '720p': { output: 0.45, reference_video: 0 }
       },
-      display_lines: ['480P / 720P / 1080P：¥0.45/秒']
+      display_lines: ['720P：¥0.45/秒']
     },
     capabilityConfig: {
       version: 1,
       video: {
         references: { ...VIDEO_REFERENCES_BASE, maxImages: 30, maxVideos: 10, maxAudios: 10 },
-        duration: { selection: 'enum', values: [4, 5, 6, 8, 10, 12, 15], default: 5 },
+        duration: { selection: 'range', min: 5, max: 30, step: 1, default: 5 },
         ratios: ['16:9', '9:16', '4:3', '3:4', '1:1', '21:9', 'adaptive'],
         defaultRatio: '16:9',
-        resolutions: ['480P', '720P', '1080P'],
+        resolutions: ['720P'],
         defaultResolution: '720P',
-        generateAudio: { supported: true, default: true },
+        generateAudio: { supported: false, default: false },
         watermark: { supported: false, default: false },
         returnLastFrame: { supported: false, default: false },
         operations: ['text_to_video', 'image_to_video', 'reference_to_video'],
@@ -668,12 +667,12 @@ export const WINETOKEN_PRESET_MODELS = [
       version: 1,
       video: {
         references: { ...VIDEO_REFERENCES_BASE, maxImages: 50, maxVideos: 10, maxAudios: 10 },
-        duration: { selection: 'enum', values: [5, 10, 15, 20, 30], default: 5 },
+        duration: { selection: 'range', min: 4, max: 45, step: 1, default: 5 },
         ratios: ['16:9', '9:16', '1:1', 'adaptive'],
         defaultRatio: '16:9',
         resolutions: ['480P', '720P', '1080P'],
         defaultResolution: '720P',
-        generateAudio: { supported: false, default: false },
+        generateAudio: { supported: true, default: false },
         watermark: { supported: false, default: false },
         returnLastFrame: { supported: false, default: false },
         operations: ['text_to_video', 'image_to_video', 'reference_to_video'],
@@ -733,7 +732,7 @@ export const WINETOKEN_PRESET_MODELS = [
       version: 1,
       video: {
         references: { ...VIDEO_REFERENCES_BASE, maxImages: 3 },
-        duration: { selection: 'enum', values: [3, 4, 5, 6, 7, 8, 9, 10, 12, 15], default: 5 },
+        duration: { selection: 'range', min: 3, max: 15, step: 1, default: 5 },
         ratios: ['16:9', '9:16'],
         defaultRatio: '16:9',
         resolutions: ['720P'],
@@ -802,6 +801,7 @@ export const WINETOKEN_PRESET_MODELS = [
     priceHint: '¥1.4/万字符',
     capabilityConfig: createAudioCapability()
   },
+  // 说明：BeefTV v3.0.3 尚未拆分独立的 ASR capabilityConfig schema，暂保持合法 openai-audio 结构避免被宿主校验拒绝。
   {
     model: 'MiniMax-Transcribe',
     displayName: 'MiniMax Transcribe (ASR)',

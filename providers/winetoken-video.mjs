@@ -39,8 +39,10 @@ export function resolveVideoProtocol(baseUrl, _model = '') {
 }
 
 function ratioToPixelSize(ratio = '16:9', resolution = '720P') {
-  const is2K = /2k|1440|2160|4k/i.test(String(resolution || ''));
-  const is1080 = /1080/i.test(String(resolution || ''));
+  const resText = String(resolution || '');
+  const is2K = /2k|1440|2160|4k/i.test(resText);
+  const is1080 = /1080/i.test(resText);
+  const is768 = /768/i.test(resText);
   const r = String(ratio || '16:9').trim();
   if (is2K) {
     if (r === '9:16') return '1440x2560';
@@ -52,6 +54,13 @@ function ratioToPixelSize(ratio = '16:9', resolution = '720P') {
     if (r === '1:1') return '1080x1080';
     return '1920x1080';
   }
+  if (is768) {
+    if (r === '9:16') return '768x1344';
+    if (r === '1:1') return '1024x1024';
+    if (r === '4:3') return '1024x768';
+    if (r === '3:4') return '768x1024';
+    return '1344x768';
+  }
   if (r === '9:16') return '720x1280';
   if (r === '1:1') return '1024x1024';
   if (r === '4:3') return '960x720';
@@ -59,7 +68,7 @@ function ratioToPixelSize(ratio = '16:9', resolution = '720P') {
   return '1280x720';
 }
 
-function splitImageRoles(images = []) {
+function splitImageRoles(images = [], { autoPairFrames = false } = {}) {
   let firstFrame = '';
   let lastFrame = '';
   const refs = [];
@@ -82,6 +91,11 @@ function splitImageRoles(images = []) {
   // 显式传了尾帧但未标首帧时，仅从未标注角色的图中取第一张作为首帧，不篡改显式 reference 图。
   if (!firstFrame && lastFrame && untyped.length > 0) {
     firstFrame = untyped.shift();
+  }
+  // 不支持参考图的模型（如 Kling-V3）传入 2 张未标角色的图时，按顺序视作首尾帧。
+  if (autoPairFrames && !firstFrame && !lastFrame && refs.length === 0 && untyped.length === 2) {
+    firstFrame = untyped.shift();
+    lastFrame = untyped.shift();
   }
   // 仅传入 1 张未标注角色的图且无首尾帧时，默认视作首帧，兼容图生视频常见调用。
   if (!firstFrame && !lastFrame && refs.length === 0 && untyped.length === 1) {
@@ -121,7 +135,7 @@ export function buildVideoSubmitRequest(request, config = {}) {
     resolution = /2k/i.test(rawResolution) ? '2K' : '768P';
   } else if (isGrok) {
     resolution = /1080/i.test(rawResolution) ? '1080p' : '720p';
-  } else if (isOmni) {
+  } else if (isOmni || isSeedance) {
     resolution = '720P';
   }
 
@@ -142,19 +156,39 @@ export function buildVideoSubmitRequest(request, config = {}) {
     payload.aspect_ratio = ratio === 'adaptive' ? '16:9' : ratio;
   } else if (isH3) {
     payload.metadata = { ratio };
+    if (request?.generateAudio !== undefined) {
+      payload.enable_audio = Boolean(request.generateAudio);
+    }
   } else {
     payload.aspect_ratio = ratio;
-    if (request?.generateAudio !== undefined) {
+    // seedance-2.5 服务端不支持 generate_audio，仅 happywan 透传该开关。
+    if (isHappywan && request?.generateAudio !== undefined) {
       payload.generate_audio = Boolean(request.generateAudio);
     }
   }
 
-  const { firstFrame, lastFrame, refs } = splitImageRoles(request?.images);
+  const { firstFrame, lastFrame, refs } = splitImageRoles(request?.images, { autoPairFrames: isKling });
   const refVideos = (Array.isArray(request?.videos) ? request.videos : []).map(mediaValue).filter(Boolean);
   const refAudios = (Array.isArray(request?.audios) ? request.audios : []).map(mediaValue).filter(Boolean);
+  const totalImages = (firstFrame ? 1 : 0) + (lastFrame ? 1 : 0) + refs.length;
 
   if (isH3 && (duration < 4 || duration > 15)) {
     return { error: 'MiniMax-H3 时长须为 4-15 秒' };
+  }
+  if (isSeedance && (duration < 5 || duration > 30)) {
+    return { error: 'seedance-2.5 时长须为 5-30 秒' };
+  }
+  if (isHappywan && (duration < 4 || duration > 45)) {
+    return { error: 'happywan 时长须为 4-45 秒' };
+  }
+  if (isOmni && (duration < 3 || duration > 15)) {
+    return { error: 'omni-1.2-flash 时长须为 3-15 秒' };
+  }
+  if ((isKling || isGrok || isOmni) && (refVideos.length > 0 || refAudios.length > 0)) {
+    return { error: `${model} 不支持参考视频或参考音频输入` };
+  }
+  if (isGrok && totalImages > 1) {
+    return { error: 'grok-imagine-video-1.5 仅支持单张首帧图，不支持尾帧或多图输入' };
   }
   const hasH3Refs = refs.length > 0 || refVideos.length > 0 || refAudios.length > 0;
   if (isH3 && (firstFrame || lastFrame) && hasH3Refs) {
@@ -165,12 +199,12 @@ export function buildVideoSubmitRequest(request, config = {}) {
   }
   if (isSeedance || isHappywan) {
     const lim = isSeedance ? { img: 30, vid: 10, aud: 10 } : { img: 50, vid: 10, aud: 10 };
-    if (refs.length > lim.img) return { error: `${model} 参考图最多 ${lim.img} 张` };
+    if (totalImages > lim.img) return { error: `${model} 图片总数（含首尾帧）最多 ${lim.img} 张` };
     if (refVideos.length > lim.vid) return { error: `${model} 参考视频最多 ${lim.vid} 个` };
     if (refAudios.length > lim.aud) return { error: `${model} 参考音频最多 ${lim.aud} 个` };
   }
-  if (isOmni && refs.length > 3) {
-    return { error: 'omni-1.2-flash 参考图最多 3 张' };
+  if (isOmni && totalImages > 3) {
+    return { error: 'omni-1.2-flash 图片总数（含首尾帧）最多 3 张' };
   }
 
   if (firstFrame) {
@@ -325,7 +359,18 @@ export async function submit(request, ctx = {}) {
     }
     return { taskId, status: 'processing' };
   } catch (err) {
-    return { status: 'failed', message: err instanceof Error ? err.message : String(err) };
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const isLocalTimeout =
+      signal.aborted &&
+      !ctx.signal?.aborted &&
+      (/请求超时/.test(String(signal.reason?.message || signal.reason || rawMsg)) || err?.name === 'AbortError');
+    if (isLocalTimeout) {
+      return {
+        status: 'failed',
+        message: `WineToken 提交视频请求超时（>${Math.round(timeoutMs / 1000)}s）：服务端可能已创建任务并计费，请先核对站内账单或任务状态再重试，避免重复扣费`
+      };
+    }
+    return { status: 'failed', message: rawMsg };
   } finally {
     cleanup();
   }

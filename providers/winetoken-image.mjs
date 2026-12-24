@@ -20,6 +20,17 @@ import {
   withTimeoutSignal
 } from './shared.mjs';
 
+const GROK_ALLOWED_RATIOS = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3', '21:9'];
+
+const IMAGE_MAX_REF_IMAGES = Object.freeze({
+  'sensenova-u1.6-lite': 1,
+  'nano-banana-2.1': 6,
+  'nano-banana-3': 8,
+  'gpt-image-2.6-flare': 1,
+  'gpt-image-2.6-sunburst': 1,
+  'grok-imagine-image-2.0': 0
+});
+
 const IMAGE_MODEL_CATALOG = [
   { id: 'sensenova-u1.6-lite', displayName: 'SenseNova U1.6 Lite (限免)', capability: 'image' },
   { id: 'nano-banana-2.1', displayName: 'Nano Banana 2.1', capability: 'image' },
@@ -68,6 +79,10 @@ export function buildImageRequest(request, config = {}) {
   if (/grok-imagine-image/i.test(model) && refValues.length > 0) {
     return { error: 'grok-imagine-image-2.0 不支持参考图输入' };
   }
+  const maxRefs = IMAGE_MAX_REF_IMAGES[model];
+  if (typeof maxRefs === 'number' && refValues.length > maxRefs) {
+    return { error: `${model} 参考图最多 ${maxRefs} 张（当前 ${refValues.length} 张）` };
+  }
   if (/grok-imagine-image/i.test(model)) {
     return {
       url: `${v1Base}/images/generations`,
@@ -76,7 +91,7 @@ export function buildImageRequest(request, config = {}) {
         model,
         prompt,
         n: count,
-        aspect_ratio: snapAspectRatio(request?.aspectRatio || finalSize, '1:1'),
+        aspect_ratio: snapAspectRatio(request?.aspectRatio || finalSize, '1:1', GROK_ALLOWED_RATIOS),
         response_format: 'url'
       }),
       isMultipart: false

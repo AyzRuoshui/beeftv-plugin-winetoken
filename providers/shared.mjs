@@ -127,19 +127,40 @@ export function resolvePixelSize(aspectOrSize = '') {
   return `${w}x${h}`;
 }
 
-/** 把比例或像素尺寸匹配到最接近的标准比例标签。 */
-export function snapAspectRatio(aspectOrSize = '', fallback = '1:1') {
+/** 把比例或像素尺寸匹配到最接近的标准比例标签；传入 allowedRatios 时仅在白名单内匹配。 */
+export function snapAspectRatio(aspectOrSize = '', fallback = '1:1', allowedRatios = null) {
   const raw = String(aspectOrSize || '').trim();
   if (!raw || raw.toLowerCase() === 'auto') return fallback;
-  if (raw.toLowerCase() === 'adaptive') return 'adaptive';
-  if (/^\d+:\d+$/.test(raw)) return raw;
+  if (raw.toLowerCase() === 'adaptive') {
+    return Array.isArray(allowedRatios) && !allowedRatios.includes('adaptive') ? fallback : 'adaptive';
+  }
+  const pool =
+    Array.isArray(allowedRatios) && allowedRatios.length > 0
+      ? XAI_RATIOS.filter((item) => allowedRatios.includes(item.label))
+      : XAI_RATIOS;
+  const activePool = pool.length > 0 ? pool : XAI_RATIOS;
+  if (/^\d+:\d+$/.test(raw)) {
+    if (!Array.isArray(allowedRatios) || allowedRatios.includes(raw)) return raw;
+    const parts = raw.split(':').map(Number);
+    const ratio = parts[0] / Math.max(1, parts[1]);
+    let best = fallback;
+    let bestDiff = Infinity;
+    for (const item of activePool) {
+      const diff = Math.abs(Math.log(ratio) - Math.log(item.value));
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = item.label;
+      }
+    }
+    return best;
+  }
 
   const pxMatch = raw.toLowerCase().match(/^(\d{2,5})\s*[x×*]\s*(\d{2,5})$/);
   if (!pxMatch) return fallback;
   const ratio = Number(pxMatch[1]) / Math.max(1, Number(pxMatch[2]));
   let best = fallback;
   let bestDiff = Infinity;
-  for (const item of XAI_RATIOS) {
+  for (const item of activePool) {
     const diff = Math.abs(Math.log(ratio) - Math.log(item.value));
     if (diff < bestDiff) {
       bestDiff = diff;

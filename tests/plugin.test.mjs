@@ -278,6 +278,120 @@ test('winetoken-video: 全模型统一 /v1/videos 与各模型族参考/互斥/�
       { apiKey: 'sk-test' }
     ).error
   );
+
+  // Kling-V3 双图未标 role 自动配对首尾帧 + 768P 像素尺寸对齐 + 不支持参考视频/音频拦截
+  const klingPair = buildVideoSubmitRequest(
+    { model: 'Kling-V3', prompt: 'pair', duration: 6, resolution: '768P', images: ['https://a/1.png', 'https://a/2.png'] },
+    { apiKey: 'sk-test' }
+  );
+  assert.equal(klingPair.error, undefined);
+  const klingPairBody = JSON.parse(klingPair.body);
+  assert.equal(klingPairBody.input_reference, 'https://a/1.png');
+  assert.equal(klingPairBody.last_frame, 'https://a/2.png');
+  assert.equal(klingPairBody.size, '1344x768');
+  assert.ok(buildVideoSubmitRequest({ model: 'Kling-V3', prompt: 'v', duration: 5, videos: ['https://a/v.mp4'] }, { apiKey: 'sk-test' }).error);
+
+  // MiniMax-H3 支持 4-15 任意整数 + enable_audio 透传
+  const h3Custom = buildVideoSubmitRequest(
+    { model: 'MiniMax-H3', prompt: 'voice', duration: 9, generateAudio: false },
+    { apiKey: 'sk-test' }
+  );
+  assert.equal(h3Custom.error, undefined);
+  assert.equal(JSON.parse(h3Custom.body).enable_audio, false);
+  assert.equal(JSON.parse(h3Custom.body).duration, 9);
+
+  // seedance-2.5 5-30s / 强制 720P / 不透传 generate_audio
+  assert.ok(buildVideoSubmitRequest({ model: 'seedance-2.5', prompt: 'x', duration: 4 }, { apiKey: 'sk-test' }).error);
+  const sd20 = buildVideoSubmitRequest(
+    { model: 'seedance-2.5', prompt: 'ok', duration: 20, resolution: '1080P', generateAudio: true },
+    { apiKey: 'sk-test' }
+  );
+  assert.equal(sd20.error, undefined);
+  const sd20Body = JSON.parse(sd20.body);
+  assert.equal(sd20Body.resolution, '720P');
+  assert.equal(sd20Body.generate_audio, undefined);
+
+  // happywan 4-45s + 透传 generate_audio
+  assert.ok(buildVideoSubmitRequest({ model: 'happywan', prompt: 'x', duration: 3 }, { apiKey: 'sk-test' }).error);
+  const hw40 = buildVideoSubmitRequest(
+    { model: 'happywan', prompt: 'ok', duration: 40, generateAudio: true },
+    { apiKey: 'sk-test' }
+  );
+  assert.equal(hw40.error, undefined);
+  assert.equal(JSON.parse(hw40.body).generate_audio, true);
+
+  // omni-1.2-flash 3-15s 含 11/13/14 + 含首尾帧总数超 3 张拦截
+  assert.equal(buildVideoSubmitRequest({ model: 'omni-1.2-flash', prompt: 'ok', duration: 11 }, { apiKey: 'sk-test' }).error, undefined);
+  assert.ok(buildVideoSubmitRequest({ model: 'omni-1.2-flash', prompt: 'x', duration: 16 }, { apiKey: 'sk-test' }).error);
+  assert.ok(
+    buildVideoSubmitRequest(
+      {
+        model: 'omni-1.2-flash',
+        prompt: 'x',
+        duration: 5,
+        images: [
+          { url: 'https://a/f.png', role: 'first_frame' },
+          { url: 'https://a/l.png', role: 'last_frame' },
+          { url: 'https://a/r1.png', role: 'reference' },
+          { url: 'https://a/r2.png', role: 'reference' }
+        ]
+      },
+      { apiKey: 'sk-test' }
+    ).error
+  );
+
+  // grok-imagine-video-1.5 拦截尾帧 / 音视频参考
+  assert.ok(
+    buildVideoSubmitRequest(
+      { model: 'grok-imagine-video-1.5', prompt: 'x', duration: 5, images: [{ url: 'https://a/f.png', role: 'first_frame' }, { url: 'https://a/l.png', role: 'last_frame' }] },
+      { apiKey: 'sk-test' }
+    ).error
+  );
+  assert.ok(buildVideoSubmitRequest({ model: 'grok-imagine-video-1.5', prompt: 'x', duration: 5, audios: ['https://a/a.mp3'] }, { apiKey: 'sk-test' }).error);
+});
+
+test('预设能力声明与服务端真实规则对齐（video range/audio + image maxOutputs/maxImages + text vision/thinking）', () => {
+  const byId = new Map(WINETOKEN_PRESET_MODELS.map((m) => [m.model, m]));
+
+  // 视频 range 与音频开关
+  assert.deepEqual(byId.get('MiniMax-H3').capabilityConfig.video.duration, { selection: 'range', min: 4, max: 15, step: 1, default: 5 });
+  assert.deepEqual(byId.get('MiniMax-H3').capabilityConfig.video.generateAudio, { supported: true, default: true });
+  assert.deepEqual(byId.get('Kling-V3').capabilityConfig.video.duration, { selection: 'enum', values: [5, 6, 10, 15], default: 5 });
+  assert.deepEqual(byId.get('seedance-2.5').capabilityConfig.video.duration, { selection: 'range', min: 5, max: 30, step: 1, default: 5 });
+  assert.deepEqual(byId.get('seedance-2.5').capabilityConfig.video.resolutions, ['720P']);
+  assert.deepEqual(Object.keys(byId.get('seedance-2.5').videoPricing.rates), ['720p']);
+  assert.deepEqual(byId.get('seedance-2.5').capabilityConfig.video.generateAudio, { supported: false, default: false });
+  assert.deepEqual(byId.get('happywan').capabilityConfig.video.duration, { selection: 'range', min: 4, max: 45, step: 1, default: 5 });
+  assert.deepEqual(byId.get('happywan').capabilityConfig.video.generateAudio, { supported: true, default: false });
+  assert.deepEqual(byId.get('omni-1.2-flash').capabilityConfig.video.duration, { selection: 'range', min: 3, max: 15, step: 1, default: 5 });
+
+  // 图像 singleNOnly 与 21:9
+  for (const m of WINETOKEN_PRESET_MODELS.filter((x) => x.capability === 'image')) {
+    assert.equal(m.capabilityConfig.image.maxOutputs, 1, `${m.model} 应为 maxOutputs: 1`);
+  }
+  assert.ok(byId.get('sensenova-u1.6-lite').capabilityConfig.image.size.values.includes('21:9'));
+
+  // 图像 maxImages 与 grok 比例白名单校验
+  assert.ok(buildImageRequest({ model: 'gpt-image-2.6-flare', prompt: 'x', images: ['https://a/1.png', 'https://a/2.png'] }, { apiKey: 'sk-test' }).error);
+  const grokRatio = buildImageRequest({ model: 'grok-imagine-image-2.0', prompt: 'x', aspectRatio: '5:2' }, { apiKey: 'sk-test' });
+  assert.notEqual(JSON.parse(grokRatio.body).aspect_ratio, '5:2');
+
+  // 12 款文本模型 vision/thinking 对齐线上 manifest
+  for (const id of ['deepseek-v4.1-flash', 'glm-5.3-flash', 'glm-5.4', 'gpt-6.2-sol', 'mimo-v2.6-pro', 'minimax-m4', 'minimax-m4-highspeed', 'muse-ember-1.1', 'qwen4-max', 'sensenova-6.9-flash', 'step-5']) {
+    assert.equal(byId.get(id).capabilityConfig.text.references.maxImages, 10, `${id} 应支持视觉`);
+  }
+  assert.equal(byId.get('deepseek-v3.2').capabilityConfig.text.thinking, false);
+  assert.equal(byId.get('sensenova-6.9-flash').capabilityConfig.text.thinking, true);
+
+  // package.json manifest 关键参数与 mediaTransport 校验
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const imgP = pkg.beeftv.contributes.providers.find((p) => p.id === 'winetoken-image');
+  const vidP = pkg.beeftv.contributes.providers.find((p) => p.id === 'winetoken-video');
+  assert.ok(imgP.parameters.some((p) => p.name === 'imageCount'));
+  for (const name of ['videos', 'audios', 'generateAudio']) {
+    assert.ok(vidP.parameters.some((p) => p.name === name), `video manifest 缺少 ${name}`);
+  }
+  assert.deepEqual(vidP.mediaTransport, { image: 'inline', video: 'inline', audio: 'inline' });
 });
 
 test('winetoken-video: submit/query 容错、task_status 归一与 usage 透传', async () => {
