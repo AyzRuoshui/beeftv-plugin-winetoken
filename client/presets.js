@@ -268,12 +268,12 @@ export const WINETOKEN_PRESET_MODELS = [
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {
-    model: 'hy4.1-flash',
-    displayName: '混元 4.1 Flash',
+    model: 'hy4-flash',
+    displayName: '混元 4.0 Flash',
     family: '混元 文本',
     capability: 'text',
     protocol: 'chat-completion',
-    priceHint: '长期免费',
+    priceHint: '限免',
     capabilityConfig: createTextCapability({ thinking: true, maxImages: 10 })
   },
   {

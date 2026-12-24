@@ -77,6 +77,14 @@ function renderWinetokenBadge(h) {
   );
 }
 
+function formatCatalogAuthError(err) {
+  const raw = err instanceof Error ? err.message : String(err || '未知错误');
+  if (/401|invalid\s+token|record\s+not\s+found|无效的令牌|未提供令牌/i.test(raw)) {
+    return 'API Key 无效或已在站内删除（HTTP 401），请到 www.winetoken.asia 控制台重新复制启用中的密钥';
+  }
+  return `API Key 校验失败：${raw}`;
+}
+
 function createWinetokenSettingsPanel(host) {
   const React = getReact(host);
   if (!React) return () => null;
@@ -128,6 +136,11 @@ function createWinetokenSettingsPanel(host) {
     );
     const [errorMsg, setErrorMsg] = React.useState('');
 
+    const hasSavedKey = Boolean(existingChannel?.hasApiKey || existingChannel?.apiKey);
+    const savedOrigin = existingChannel?.baseUrl ? normalizeGatewayOrigin(existingChannel.baseUrl) : '';
+    const currentOrigin = normalizeGatewayOrigin(baseUrl);
+    const isSwitchingOrigin = Boolean(savedOrigin && savedOrigin !== currentOrigin);
+
     const toggleModel = (modelId) => {
       setSelectedModels((prev) =>
         prev.includes(modelId) ? prev.filter((id) => id !== modelId) : [...prev, modelId]
@@ -136,28 +149,31 @@ function createWinetokenSettingsPanel(host) {
 
     const handleCheckLive = async () => {
       const origin = normalizeGatewayOrigin(baseUrl);
+      const trimmedKey = apiKey.trim();
       setChecking(true);
       setErrorMsg('');
       try {
         const pricing = await fetchLivePricingCatalog(origin);
         setLiveCatalog(pricing);
-        let upstreamCount = 0;
-        if (apiKey.trim() && typeof host?.channels?.fetchCatalog === 'function') {
+        if (trimmedKey && typeof host?.channels?.fetchCatalog === 'function') {
           try {
             const cat = await host.channels.fetchCatalog({
               baseUrl: origin,
-              apiKey: apiKey.trim(),
+              apiKey: trimmedKey,
               apiFormat: 'openai'
             });
-            upstreamCount = Array.isArray(cat?.models) ? cat.models.length : 0;
-          } catch {
-            // 定价目录成功即可展示状态，跳过 /v1/models 报错遮挡
+            const upstreamCount = Array.isArray(cat?.models) ? cat.models.length : 0;
+            setStatusMsg(
+              `已校验网关与 Key：/api/pricing 共 ${pricing.length} 个模型，/v1/models 返回 ${upstreamCount} 个可用模型`
+            );
+          } catch (authErr) {
+            setStatusMsg(`已同步公开 /api/pricing 清单（共 ${pricing.length} 个在售模型），但 API Key 校验未通过`);
+            setErrorMsg(formatCatalogAuthError(authErr));
           }
+          return;
         }
         setStatusMsg(
-          upstreamCount > 0
-            ? `已校验网关与 Key：/api/pricing 共 ${pricing.length} 个模型，/v1/models 返回 ${upstreamCount} 个可用模型`
-            : `已同步站内 /api/pricing 最新清单：共 ${pricing.length} 个在售模型`
+          `已同步公开 /api/pricing 最新清单：共 ${pricing.length} 个在售模型（未填写新 API Key，未验证密钥有效性）`
         );
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : '站内目录校验失败');
@@ -169,8 +185,14 @@ function createWinetokenSettingsPanel(host) {
     const handleSaveAndSync = async () => {
       const trimmedKey = apiKey.trim();
       const origin = normalizeGatewayOrigin(baseUrl);
-      const hasSaved = Boolean(existingChannel?.hasApiKey || existingChannel?.apiKey);
-      if (!trimmedKey && !hasSaved) {
+      const switching = Boolean(savedOrigin && savedOrigin !== origin);
+      if (!trimmedKey && switching) {
+        setErrorMsg(
+          `切换网关入口（${savedOrigin} → ${origin}）时需重新填写 WineToken API Key，否则宿主会清空原有密钥`
+        );
+        return;
+      }
+      if (!trimmedKey && !hasSavedKey) {
         setErrorMsg('请先填入有效的 WineToken API Key（sk-...）');
         return;
       }
@@ -197,7 +219,10 @@ function createWinetokenSettingsPanel(host) {
           existingChannel
         });
         await host.channels.upsert(channel);
-        setStatusMsg(`同步成功：已将 WineToken 渠道与 ${channel.models.length} 个模型写入「设置 -> 模型服务」`);
+        const keyNote = trimmedKey ? '' : '（已保留当前网关已保存的 API Key）';
+        setStatusMsg(
+          `同步成功：已将 WineToken 渠道与 ${channel.models.length} 个模型写入「设置 -> 模型服务」${keyNote}`
+        );
         host?.ui?.notify?.('WineToken 渠道与预置模型已同步完成', 'success');
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : '同步 WineToken 渠道失败');
@@ -292,7 +317,22 @@ function createWinetokenSettingsPanel(host) {
             },
             showKey ? '隐藏' : '显示'
           )
-        )
+        ),
+        hasSavedKey &&
+          !apiKey.trim() &&
+          h(
+            'div',
+            {
+              style: {
+                fontSize: '11px',
+                paddingLeft: '76px',
+                color: isSwitchingOrigin ? '#d97706' : '#64748b'
+              }
+            },
+            isSwitchingOrigin
+              ? `检测到切换网关（${savedOrigin} → ${currentOrigin}），请重新填写 API Key（宿主不会跨网关保留旧密钥）`
+              : '当前网关已保存 API Key（宿主安全策略不回显明文）；仅更新模型可留空，切换网关需重填'
+          )
       ),
       // 操作按钮栏
       h(

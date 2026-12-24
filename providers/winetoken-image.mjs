@@ -166,6 +166,9 @@ export function buildImageRequest(request, config = {}) {
   };
 }
 
+/** 默认生图超时（4 分钟）：为 BeefTV 宿主 5 分钟 submit 上限留出余量，避免大图并发回传被过早中断。 */
+export const DEFAULT_IMAGE_TIMEOUT_MS = 240000;
+
 /** BeefTV JS Provider: 提交生图请求（遵循稳定性铁律：确定失败返回 status:'failed'，不抛未捕获异常）。 */
 export async function submit(request, ctx = {}) {
   const apiKey = String(ctx?.config?.apiKey || '').trim();
@@ -178,7 +181,7 @@ export async function submit(request, ctx = {}) {
   }
 
   const fetchImpl = ctx.fetchFn || fetch;
-  const timeoutMs = Number(ctx.timeoutMs) > 0 ? Number(ctx.timeoutMs) : 60000;
+  const timeoutMs = Number(ctx.timeoutMs) > 0 ? Number(ctx.timeoutMs) : DEFAULT_IMAGE_TIMEOUT_MS;
   const { signal, cleanup } = withTimeoutSignal(ctx.signal, timeoutMs);
   try {
     const res = await fetchImpl(built.url, {
@@ -204,7 +207,18 @@ export async function submit(request, ctx = {}) {
       }
     };
   } catch (err) {
-    return { status: 'failed', message: err instanceof Error ? err.message : String(err) };
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    const isLocalTimeout =
+      signal.aborted &&
+      !ctx.signal?.aborted &&
+      (/请求超时/.test(String(signal.reason?.message || signal.reason || rawMsg)) || err?.name === 'AbortError');
+    if (isLocalTimeout) {
+      return {
+        status: 'failed',
+        message: `WineToken 生图请求超时（>${Math.round(timeoutMs / 1000)}s）：服务端可能已完成生成并计费，请先核对站内账单或画布状态再重试，避免重复扣费`
+      };
+    }
+    return { status: 'failed', message: rawMsg };
   } finally {
     cleanup();
   }

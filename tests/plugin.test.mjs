@@ -19,7 +19,7 @@ import {
   parseDataUrl,
   withTimeoutSignal
 } from '../providers/shared.mjs';
-import { buildImageRequest, submit as submitImage } from '../providers/winetoken-image.mjs';
+import { DEFAULT_IMAGE_TIMEOUT_MS, buildImageRequest, submit as submitImage } from '../providers/winetoken-image.mjs';
 import {
   buildVideoSubmitRequest,
   query as queryVideo,
@@ -379,4 +379,147 @@ test('client/index.js 动态计数、无硬编码 46/27，并渲染 priceHint', 
   assert.ok(texts.includes('¥0.03/次'));
   assert.ok(texts.includes('¥0.12/秒起'));
   assert.ok(texts.includes('¥1/¥2 每百万'));
+});
+
+test('winetoken-image: 默认超时 240s，本地超时提示防重复扣费，外部取消不误报超时', async () => {
+  assert.equal(DEFAULT_IMAGE_TIMEOUT_MS, 240000);
+
+  const timeoutRes = await submitImage(
+    { model: 'gpt-image-2.6-flare', prompt: 'hero' },
+    {
+      config: { apiKey: 'sk-test', baseUrl: 'https://www.winetoken.asia' },
+      timeoutMs: 25,
+      fetchFn: (_url, opts) =>
+        new Promise((_resolve, reject) => {
+          opts.signal.addEventListener('abort', () => reject(opts.signal.reason || new Error('aborted')), { once: true });
+        })
+    }
+  );
+  assert.equal(timeoutRes.status, 'failed');
+  assert.match(timeoutRes.message, /请求超时/);
+  assert.match(timeoutRes.message, /避免重复扣费/);
+
+  const parent = new AbortController();
+  parent.abort(new Error('用户手动取消'));
+  const cancelRes = await submitImage(
+    { model: 'gpt-image-2.6-flare', prompt: 'hero' },
+    {
+      config: { apiKey: 'sk-test', baseUrl: 'https://www.winetoken.asia' },
+      signal: parent.signal,
+      fetchFn: async () => {
+        throw new Error('不应触发');
+      }
+    }
+  );
+  assert.equal(cancelRes.status, 'failed');
+  assert.doesNotMatch(cancelRes.message, /避免重复扣费/);
+});
+
+test('client/index.js: 校验按钮不再吞掉 401 报错，且跨网关保存空 Key 被拦截', async () => {
+  const createStateHarness = () => {
+    const states = [];
+    let cursor = 0;
+    const mockReact = {
+      createElement: (type, props, ...children) => ({ type, props, children }),
+      useMemo: (fn) => fn(),
+      useState: (init) => {
+        const idx = cursor++;
+        if (!(idx in states)) states[idx] = typeof init === 'function' ? init() : init;
+        return [
+          states[idx],
+          (val) => {
+            states[idx] = typeof val === 'function' ? val(states[idx]) : val;
+          }
+        ];
+      }
+    };
+    const render = (Component, props = {}) => {
+      cursor = 0;
+      return Component(props);
+    };
+    return { mockReact, render };
+  };
+
+  const findButton = (node, labelPart) => {
+    if (!node || typeof node !== 'object') return null;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const found = findButton(item, labelPart);
+        if (found) return found;
+      }
+      return null;
+    }
+    if (node.type === 'button' && node.children.some((c) => typeof c === 'string' && c.includes(labelPart))) {
+      return node;
+    }
+    return node.children ? findButton(node.children, labelPart) : null;
+  };
+  const collectText = (node, out = []) => {
+    if (node == null || typeof node === 'boolean') return out;
+    if (typeof node === 'string' || typeof node === 'number') {
+      out.push(String(node));
+      return out;
+    }
+    if (Array.isArray(node)) node.forEach((n) => collectText(n, out));
+    else if (node.children) collectText(node.children, out);
+    return out;
+  };
+
+  // 场景 A：已保存主站密钥（宿主脱敏 apiKey:''），切大陆入口未重填 Key 时阻止 upsert
+  const hA = createStateHarness();
+  let upsertCalls = 0;
+  let regA = null;
+  activate({
+    React: hA.mockReact,
+    channels: {
+      list: () => [{ id: 'winetoken', baseUrl: 'https://www.winetoken.asia', apiKey: '', hasApiKey: true, models: ['gpt-image-2.6-flare'] }],
+      upsert: async () => { upsertCalls += 1; }
+    },
+    config: { get: (_k, d) => d },
+    contribute: (_slot, item) => { regA = item; return () => {}; }
+  });
+  let treeA = hA.render(regA.component, {});
+  findButton(treeA, '大陆加速').props.onClick();
+  treeA = hA.render(regA.component, {});
+  assert.ok(collectText(treeA).some((t) => t.includes('检测到切换网关')));
+  await findButton(treeA, '一键保存并同步').props.onClick();
+  treeA = hA.render(regA.component, {});
+  assert.equal(upsertCalls, 0);
+  assert.ok(collectText(treeA).some((t) => t.includes('切换网关入口') && t.includes('重新填写')));
+
+  // 同网关留空保存仍允许通过并提示已保留密钥
+  findButton(treeA, '主站 WWW').props.onClick();
+  treeA = hA.render(regA.component, {});
+  await findButton(treeA, '一键保存并同步').props.onClick();
+  treeA = hA.render(regA.component, {});
+  assert.equal(upsertCalls, 1);
+  assert.ok(collectText(treeA).some((t) => t.includes('已保留当前网关已保存的 API Key')));
+
+  // 场景 B：校验在线目录与定价时，fetchCatalog 报 401 不再被吞掉
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({ data: [{ model_name: 'gpt-image-2.6-flare', billing_expr: 'tier("image", fixed(0.05)) * image_count' }] })
+  });
+  try {
+    const hB = createStateHarness();
+    let regB = null;
+    activate({
+      React: hB.mockReact,
+      channels: {
+        list: () => [],
+        fetchCatalog: async () => { throw new Error('Invalid token (HTTP 401)'); }
+      },
+      config: { get: (k, d) => (k === 'apiKey' ? 'sk-bad-key' : d) },
+      contribute: (_slot, item) => { regB = item; return () => {}; }
+    });
+    let treeB = hB.render(regB.component, { config: { apiKey: 'sk-bad-key' } });
+    await findButton(treeB, '校验在线目录与定价').props.onClick();
+    treeB = hB.render(regB.component, { config: { apiKey: 'sk-bad-key' } });
+    const textsB = collectText(treeB);
+    assert.ok(textsB.some((t) => t.includes('API Key 校验未通过')));
+    assert.ok(textsB.some((t) => t.includes('HTTP 401') && t.includes('重新复制')));
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
